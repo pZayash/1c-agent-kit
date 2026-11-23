@@ -4,22 +4,34 @@
 # Nothing on disk is modified: stale-link detection reuses link scripts in DRY_RUN.
 #
 # Usage:
-#   bash harness/scripts/kit-doctor.sh [ConsumerRoot]
+#   bash harness/scripts/kit-doctor.sh [--online] [ConsumerRoot]
 # Env:
 #   HARNESS_REL=harness
-#   SKIP_DEPS=1   - skip host deps check
+#   SKIP_DEPS=1         - skip host deps check
+#   KIT_DOCTOR_ONLINE=1 - same as --online: freshness checks hit the network
+#                       (PyPI/GitHub/ls-remote; timeouts inside the checker)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./_link-common.sh
 source "$SCRIPT_DIR/_link-common.sh"
 
-CONSUMER_ROOT="${1:-.}"
+ONLINE=0
+CONSUMER_ROOT="."
+for arg in "$@"; do
+  case "$arg" in
+    --online) ONLINE=1 ;;
+    -*) ;;  # неизвестные флаги игнорируем
+    *) CONSUMER_ROOT="$arg" ;;
+  esac
+done
+[[ "${KIT_DOCTOR_ONLINE:-0}" == "1" ]] && ONLINE=1
 HARNESS_REL="${HARNESS_REL:-harness}"
 
 if kit_is_windows; then
   args=(-ConsumerRoot "$(cd "$CONSUMER_ROOT" && pwd)" -HarnessRel "$HARNESS_REL")
   [[ "${SKIP_DEPS:-0}" == "1" ]] && args+=(-SkipDeps)
+  [[ "$ONLINE" == "1" ]] && args+=(-Online)
   ps_exe="$(kit_powershell)" || { echo "ERROR: PowerShell не найден (Windows-ветка kit идёт через .ps1)" >&2; exit 1; }
   exec "$ps_exe" -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT_DIR/kit-doctor.ps1" "${args[@]}"
 fi
@@ -232,11 +244,19 @@ if [[ -e "$HARNESS_ROOT" ]]; then
   # 9b. kit-lint suite (WARN only in doctor; in kit CI these are gates):
   #     core purity, cross-layer links, stack structural rules.
   if [[ -n "$PY" ]]; then
+    # consumer-реестр вендорных источников (опционально, .kit/upstream-sources.json)
+    # — только для check_upstream_freshness.py, остальные чеки аргумент не знают
+    freshness_args=()
+    [[ -f "$CONSUMER_ROOT/.kit/upstream-sources.json" ]] \
+      && freshness_args+=(--extra="$CONSUMER_ROOT/.kit/upstream-sources.json")
+    [[ "$ONLINE" == "1" ]] && freshness_args+=(--online)
     for chk in check_core_purity.py check_cross_layer_links.py kit_lint.py check_upstream_freshness.py; do
       script="$HARNESS_ROOT/tools/kit-lint/$chk"
       [[ -f "$script" ]] || continue
       clog="$(mktemp)"
-      if "$PY" "$script" "$HARNESS_ROOT" >"$clog" 2>&1; then
+      chk_args=()
+      [[ "$chk" == "check_upstream_freshness.py" ]] && chk_args=("${freshness_args[@]}")
+      if "$PY" "$script" "$HARNESS_ROOT" "${chk_args[@]}" >"$clog" 2>&1; then
         ok "kit-lint ${chk%.py}"
       else
         warn "kit-lint ${chk%.py}:"

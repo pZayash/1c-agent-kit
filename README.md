@@ -105,6 +105,7 @@ sha256, gitignored) и lock `.kit/lock`. Локальные манифесты
 
 ```bash
 bash harness/scripts/kit-doctor.sh .                        # агрегированная диагностика
+bash harness/scripts/kit-doctor.sh --online .               # + свежесть источников vs remote
 python harness/tools/kit-layout/kit_layout.py verify .      # все ресурсы раскладки
 ```
 
@@ -337,9 +338,12 @@ no-op и зелёный verify опаснее явной ошибки.
 секций `#### stack:`). Рядом —
 `check_upstream_freshness.py` (дрейф вендорных источников: возраст sync и
 расхождение с remote по реестру `upstream-sources.json`; `--online` —
-сверка с ls-remote/PyPI). Запускается из kit-doctor (WARN, offline) и как
-неблокирующее напоминание из `hooks/pre-push` (нужен `git config
-core.hooksPath hooks`).
+сверка с ls-remote/PyPI/GitHub releases; `--extra=<файл>` — consumer-реестр
+источников, относительные пути внутри резолвятся от его каталога, дубли id
+kit игнорируются). Запускается из kit-doctor (WARN, offline; `--online` /
+`KIT_DOCTOR_ONLINE=1` — сверка с remote; consumer-реестр подхватывается из
+`.kit/upstream-sources.json`) и как неблокирующее напоминание из
+`hooks/pre-push` (нужен `git config core.hooksPath hooks`).
 
 ### kit-agent: хуки и guard-правила для агентов
 

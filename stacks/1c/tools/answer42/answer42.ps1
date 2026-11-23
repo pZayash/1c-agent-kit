@@ -276,6 +276,37 @@ function Get-Answer42UpdateHint {
     return "answer42.ps1 install   # PyPI-сборка"
 }
 
+# Дрейф форк-сборки: тег-база ветки патчей vs новейший известный тег upstream.
+# Локальные теги — всегда; ls-remote — только без -LocalOnly (best effort,
+# GIT_TERMINAL_PROMPT=0 чтобы не висеть на диалоге). $null — форк не задан.
+function Get-Answer42ForkDrift {
+    param([pscustomobject]$Config, [switch]$LocalOnly)
+    if (-not $Config.ForkDir -or -not (Test-Path -LiteralPath (Join-Path $Config.ForkDir ".git"))) {
+        return $null
+    }
+    $dir = (Resolve-Path -LiteralPath $Config.ForkDir).Path
+    $ver = { param($t) (($t -replace '^v', '') -replace '[^0-9.].*$', '') -as [version] }
+    $base = (Invoke-GitStep -Dir $dir -GitArgs @("describe", "--tags", "--abbrev=0", "HEAD") -AllowFail).Output.Trim()
+    $newest = ((Invoke-GitStep -Dir $dir -GitArgs @("tag") -AllowFail).Output -split "`r?`n" |
+        Where-Object { $_ -match '^v?\d+(\.\d+)+$' } |
+        Sort-Object { & $ver $_ } -Descending | Select-Object -First 1)
+    $remoteTag = ""
+    if (-not $LocalOnly) {
+        $env:GIT_TERMINAL_PROMPT = "0"
+        try {
+            $r = Invoke-GitStep -Dir $dir -GitArgs @("ls-remote", "--tags", $Config.ForkRemote) -AllowFail
+            if ($r.Ok) {
+                $remoteTag = (($r.Output -split "`r?`n") |
+                    ForEach-Object { if ($_ -match 'refs/tags/(v?[\d.]+)$') { $Matches[1] } } |
+                    Sort-Object { & $ver $_ } -Descending | Select-Object -First 1)
+            }
+        } finally { Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue }
+        if ($remoteTag -and (& $ver $remoteTag) -gt (& $ver $newest)) { $newest = $remoteTag }
+    }
+    $drift = $base -and $newest -and ((& $ver $newest) -gt (& $ver $base))
+    return [pscustomobject]@{ Base = $base; Newest = $newest; Remote = $remoteTag; Drift = [bool]$drift }
+}
+
 function Show-Answer42VersionSummary {
     param([pscustomobject]$Config)
     $info = Get-Answer42VersionInfo -Config $Config
@@ -294,6 +325,10 @@ function Show-Answer42VersionSummary {
         Write-Host "update_hint : $(Get-Answer42UpdateHint -Channel $channel)"
     } elseif ($verdict -eq "unknown") {
         Write-Host "update_hint : версия не определена - answer42.ps1 check"
+    }
+    $drift = Get-Answer42ForkDrift -Config $Config -LocalOnly
+    if ($drift -and $drift.Drift) {
+        Write-Host "fork        : behind - upstream $($drift.Newest) > база $($drift.Base) - answer42.ps1 update"
     }
 }
 
@@ -314,6 +349,15 @@ function Invoke-Answer42Check {
     $fields = Get-Answer42VersionFields -Lines $info.Lines
     if ($fields["verdict"] -eq "outdated") {
         Write-Host "hint        : $(Get-Answer42UpdateHint -Channel $fields["channel"])"
+    }
+    $drift = Get-Answer42ForkDrift -Config $Config
+    if ($drift) {
+        Write-Host "fork_base   : $($drift.Base)"
+        Write-Host "fork_tag    : $($drift.Newest)"
+        if ($drift.Drift) {
+            Write-Host "fork_drift  : behind - upstream $($drift.Newest) > база $($drift.Base) (answer42.ps1 update)"
+            if ($info.Code -eq 0) { exit 1 }
+        }
     }
     exit $info.Code
 }
@@ -386,7 +430,7 @@ switch ($Action) {
         }
         $python = Join-Path $venvDir "Scripts\python.exe"
         & $python -m pip install --upgrade pip
-        & $python -m pip install "answer42[screenshot,windows-window-control]>=0.11.1"
+        & $python -m pip install "answer42[screenshot,windows-window-control]>=0.12.0"
         Write-Host "Готово. Проверка: .venv-answer42\Scripts\answer42.exe --version"
     }
     "start" {

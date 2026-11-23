@@ -27,6 +27,37 @@
       "pin_file": "stacks/1c/tools/bsl-check/BSLLS_VERSION",
       "include_prereleases": true,
       "bump_hint": "bash stacks/1c/tools/bsl-check/update-bsl-language-server.sh --latest и commit BSLLS_VERSION"
+    },
+    {
+      "id": "skill-ponytail",
+      "kind": "github-watch",
+      "repo": "DietrichGebert/ponytail",
+      "checked_at": "2026-11-11",
+      "bump_hint": "сравнить с core/cursor/skills/ponytail + rules/ponytail.mdc, перенести и поднять checked_at"
+    },
+    {
+      "id": "skill-handoff",
+      "kind": "github-watch",
+      "repo": "mattpocock/skills",
+      "path": "skills/productivity/handoff",
+      "checked_at": "2026-11-13",
+      "bump_hint": "сравнить с core/cursor/skills/handoff, перенести и поднять checked_at"
+    },
+    {
+      "id": "skill-grill-with-docs",
+      "kind": "github-watch",
+      "repo": "mattpocock/skills",
+      "path": "skills/engineering/grill-with-docs",
+      "checked_at": "2026-11-13",
+      "bump_hint": "сравнить с core/cursor/skills/explore + docs/ai/*-FORMAT.md, перенести и поднять checked_at"
+    },
+    {
+      "id": "skill-retro",
+      "kind": "github-watch",
+      "repo": "mattpocock/skills",
+      "path": "skills/engineering/retro",
+      "checked_at": "2026-11-13",
+      "bump_hint": "сравнить с core/cursor/skills/retro, перенести и поднять checked_at"
     }
   ]
 }

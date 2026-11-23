@@ -10,7 +10,7 @@
 #   bash tools/answer42/answer42.sh install --fork       # editable-сборка из форка (escape hatch)
 #   bash tools/answer42/answer42.sh start|stop|restart|status|smoke
 #   bash tools/answer42/answer42.sh check                # версия: установленная vs последняя на PyPI
-#   bash tools/answer42/answer42.sh update [--ref v0.11.1] [--push] [--no-restart]
+#   bash tools/answer42/answer42.sh update [--ref v0.12.0] [--push] [--no-restart]
 set -euo pipefail
 
 ACTION="status"
@@ -191,6 +191,28 @@ update_hint() {
     esac
 }
 
+# Дрейф форк-сборки: тег-база ветки патчей vs новейший известный тег upstream.
+# stdout: "<base> <newest>" (пустые поля возможны). $1 = "remote" — добавить
+# ls-remote (best effort, GIT_TERMINAL_PROMPT=0); иначе только локальные теги.
+fork_drift() {
+    [[ -n "$FORK_DIR" && -d "$FORK_DIR/.git" ]] || return 0
+    local base newest remote=""
+    base="$(git -C "$FORK_DIR" describe --tags --abbrev=0 HEAD 2>/dev/null || true)"
+    newest="$(git -C "$FORK_DIR" tag 2>/dev/null | grep -E '^v?[0-9]+(\.[0-9]+)+$' | sort -V | tail -1)"
+    if [[ "${1:-}" == "remote" ]]; then
+        remote="$(GIT_TERMINAL_PROMPT=0 git -C "$FORK_DIR" ls-remote --tags "$FORK_REMOTE" 2>/dev/null \
+            | sed -n 's|.*/\(v\?[0-9.]*\)$|\1|p' | sort -V | tail -1)"
+        [[ -n "$remote" ]] && newest="$(printf '%s\n%s\n' "$newest" "$remote" | sort -V | tail -1)"
+    fi
+    printf '%s %s\n' "$base" "$newest"
+}
+
+# "base < newest" по sort -V (пустые поля → false)
+fork_drift_behind() {
+    [[ -n "${1:-}" && -n "${2:-}" && "$1" != "$2" ]] || return 1
+    [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" == "$1" ]]
+}
+
 # Строка версии для status: не роняет команду при offline/отсутствии пакета.
 print_version_summary() {
     local vout code=0 installed latest channel verdict
@@ -205,6 +227,10 @@ print_version_summary() {
     elif [[ "$verdict" == "unknown" ]]; then
         echo "update_hint : версия не определена — bash tools/answer42/answer42.sh check"
     fi
+    local drift; drift="$(fork_drift)"
+    if fork_drift_behind ${drift:- }; then
+        echo "fork        : behind — upstream ${drift#* } > база ${drift%% *} — bash tools/answer42/answer42.sh update"
+    fi
 }
 
 check_version_action() {
@@ -217,6 +243,15 @@ check_version_action() {
     printf '%s\n' "$vout"
     if [[ "$(parse_field "$vout" verdict)" == "outdated" ]]; then
         echo "hint        : $(update_hint "$(parse_field "$vout" channel)")"
+    fi
+    local drift; drift="$(fork_drift remote)"
+    if [[ -n "${drift// /}" ]]; then
+        echo "fork_base   : ${drift%% *}"
+        echo "fork_tag    : ${drift#* }"
+        if fork_drift_behind $drift; then
+            echo "fork_drift  : behind — upstream ${drift#* } > база ${drift%% *} (answer42.sh update)"
+            ((code == 0)) && code=1
+        fi
     fi
     return "$code"
 }
@@ -457,7 +492,7 @@ usage() {
 Использование: bash tools/answer42/answer42.sh <действие> [опции]
 
 Действия:
-  install [--fork]   установить сборку: PyPI >=0.11.1 в .venv-answer42 (по
+  install [--fork]   установить сборку: PyPI >=0.12.0 в .venv-answer42 (по
                      умолчанию) или editable-сборку форка (ANSWER42_FORK_DIR)
   start              запустить HTTP-сервис (ANSWER42_MCP_URL/TOKEN, фоном в .tmp/answer42)
   stop               остановить сервис
@@ -492,7 +527,7 @@ case "$ACTION" in
             DEFAULT_BIN="$(dirname "$PYTHON")/answer42"
             [[ -x "$DEFAULT_BIN" ]] || DEFAULT_BIN="$(dirname "$PYTHON")/answer42.exe"
             "$PYTHON" -m pip install --upgrade pip
-            "$PYTHON" -m pip install "answer42[screenshot,linux-window-control]>=0.11.1"
+            "$PYTHON" -m pip install "answer42[screenshot,linux-window-control]>=0.12.0"
             echo "Готово: $VENV_DIR (проверка: $DEFAULT_BIN --version)"
         fi
         ;;

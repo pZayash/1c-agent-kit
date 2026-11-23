@@ -11,7 +11,7 @@
 
 ## Требования
 
-- Python 3.11–3.13 (проверено на 3.11), пакет `answer42` с PyPI, **>= 0.11.1**.
+- Python 3.11–3.13 (проверено на 3.11), пакет `answer42` с PyPI, **>= 0.12.0**.
   Причина: документация kit описывает один целевой релиз — форматы ответов
   0.9+ (`table_rows`, `ui_tree` outline), RAG выключен по умолчанию (0.10),
   режим `client_mode="browser"` (0.11). На старых релизах занятый `session_id`
@@ -41,7 +41,7 @@ bash tools/answer42/answer42.sh install --fork   # escape hatch: editable-сбо
 ```
 
 Windows-вариант создаёт `.venv-answer42` в корне проекта-потребителя и ставит
-`answer42[screenshot,windows-window-control]>=0.11.1`; Linux-вариант — то же с
+`answer42[screenshot,windows-window-control]>=0.12.0`; Linux-вариант — то же с
 `[screenshot,linux-window-control]`. Каталог venv обязан быть в
 `.gitignore` потребителя.
 
@@ -148,6 +148,13 @@ bash tools/answer42/answer42.sh check
 # installed: 0.5.13 / latest: 0.11.1 / channel: editable / verdict: outdated
 # exit 0 — актуально, 1 — есть новее, 2 — не удалось определить (offline / нет пакета)
 ```
+
+Для форк-сборки (`ANSWER42_FORK_DIR`) `check` дополнительно показывает дрейф
+ветки патчей: `fork_base` (тег-база ветки) vs `fork_tag` (новейший тег
+upstream — локальный клон + ls-remote); при отставании — строка
+`fork_drift: behind` и exit 1, даже если `verdict: ok` (тег мог выйти раньше
+PyPI-релиза). `status` дублирует дрейф строкой `fork: behind` по локальным
+тегам.
 
 Версия берётся из метаданных того venv, где лежит `ANSWER42_BIN`; `status`
 дублирует строки `version`/`update_hint` и не падает, если PyPI недоступен.
