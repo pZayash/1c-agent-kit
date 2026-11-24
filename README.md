@@ -89,6 +89,7 @@ sha256, gitignored) и lock `.kit/lock`. Локальные манифесты
 | `harness/tools/answer42` | [stacks/1c/tools/answer42](stacks/1c/tools/answer42/README.md) |
 | `harness/tools/rights-xml-lint` | `harness/stacks/1c/tools/rights-xml-lint` |
 | `harness/tools/docs-links` | [core/tools/docs-links](core/tools/docs-links/README.md) |
+| `tools/adr` (consumer) | [core/tools/adr](core/tools/adr/README.md) |
 | `harness/tools/sandbox` | `harness/core/tools/sandbox` |
 | `harness/tools/git-partial-stage.py` | `harness/core/tools/git-partial-stage.py` |
 | `harness/docs/ai/*` (общий канон) | `harness/core/docs/ai/*` |

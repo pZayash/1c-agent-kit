@@ -7,7 +7,7 @@
 
 ## Каталог
 
-```
+```text
 specs/
 ├── .kit-spec.json                 # маркер {"spec_format": 1}
 ├── <cap>/spec.md                  # библиотека слитых спек (capability dirs)
@@ -114,6 +114,14 @@ consumer-overlay ограничен whitelist'ом файлов выше.
   Нет границ — секцию не добавлять. Triage gate (прочтение логов прогона) —
   чекбокс в `operator-checklist.md`.
 - Решения — с причиной («почему так, а не иначе»).
+- **ADR-гейт**: при наличии `docs/adr/` у потребителя перед дизайном —
+  `python tools/adr/adr.py in-force`; дизайн согласован с
+  действующими ADR, расхождение — через `Open Questions` + новый ADR с
+  `Supersedes:`. Секция **«ADR-контекст»** — манифест просмотренных
+  in-force, diverge и новых ADR (обязательна при `docs/adr/` или когда
+  change создаёт ADR; при ревью — проверка соблюдения гейта, при
+  archive — повод поднять `proposed` → `accepted`).
+  Канон: [ADR-FORMAT.md](ADR-FORMAT.md) §In-force гейт design.
 
 ### tasks.md
 

@@ -291,16 +291,22 @@ metadata:
 - Каталог `docs/adr/` создавать лениво вместе с первым ADR
   (см. [docs/adr/README.md](../../../docs/adr/README.md)).
 - ID: `ADR-YYMMDD-XX`, файл `YYMMDD-XX-slug.md`. Следующий номер:
-  `bash tools/sandbox/run.sh python tools/adr/next_id.py --slug …`
+  `python tools/adr/next_id.py --slug …`
 - В коде/specs ссылаться `ADR-260616-01`, не «ADR Иванов …» и не `ADR-000N`.
 - При archive change со статусом `proposed` — поднять ADR до `accepted`.
+- **Иммутабельность:** принятый ADR не редактируется; отмена решения —
+  новый ADR с полем `**Supersedes:** ADR-…`, старый файл не трогать
+  (legacy `Status: superseded by` не использовать).
+- Перед выбором решения — действующие ADR:
+  `python tools/adr/adr.py in-force` (нет `docs/adr/` — пропустить).
 
 Формат и правила ADR:
 
 - см. [docs/ai/ADR-FORMAT.md](../../../docs/ai/ADR-FORMAT.md);
 - назначение: коротко зафиксировать необратимое и неочевидное
   архитектурное решение и его причину;
-- проверка warning-only: `tools/adr/check.py` / чек `adr-check`.
+- проверка: `tools/adr/check.py` / чек `adr-check`
+  (warning-only; `--diff` — FAIL на правках принятых ADR).
 
 ## During the session
 
@@ -489,7 +495,8 @@ REQUIREMENT, ошибки размещения), не блокируя propose.
 адаптированы из репозитория
 [mattpocock/skills — grill-with-docs](https://github.com/mattpocock/skills/tree/main/skills/engineering/grill-with-docs)
 (MIT). Локальная адаптация: проект с исходниками в файловой выгрузке,
-spec-флоу (`specs/`), корень исходников вместо `src/`, префиксы потребителя, **batch grill** (пачки независимых вопросов вместо one-by-one;
+spec-флоу (`specs/`), корень исходников вместо `src/`, префиксы потребителя,
+**batch grill** (пачки независимых вопросов вместо one-by-one;
 см. [short Matt Pocock](https://www.youtube.com/shorts/tLyfDIt9wHg)).
 
 Проектные форматы:
