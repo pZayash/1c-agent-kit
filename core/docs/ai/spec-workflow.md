@@ -90,6 +90,20 @@ consumer-overlay ограничен whitelist'ом файлов выше.
 4. **archive** (скилл `spec-archive` → `kit_spec.py archive`): гейты →
    move в `changes/archive/YYYY-MM-DD-<id>`.
 
+**Гейты качества (advisory, не блокеры):**
+
+- **Adversarial authoring** (в propose, opt-in) — дорогие/архитектурные
+  артефакты пишутся раундом author→reviewer→примирение + `*.council.md`
+  audit trail. Триггер — явный запрос оператора, не дефолт.
+  Механика — в скилле `spec-propose`.
+- **spec-verify** (между apply и archive) — семантическая сверка
+  реализации с артефактами: completeness (tasks + spec coverage),
+  correctness (инвертированные REMOVED/RENAMED-чеки по baseline
+  `specs/<cap>/spec.md`), coherence (design/паттерны). Отчёт advisory —
+  archive его не требует. Скилл `spec-verify`.
+- **Preflight в apply** — незакоммиченные артефакты change → warn
+  (apply от незафиксированной версии).
+
 Доктрина **dissolve**: содержимое change по мере реализации максимально
 переносится в кодовую базу (анкеры code-as-spec, комментарии, ADR, docs/).
 Архив — bookkeeping, ценность уже в коде; для docs-only репо библиотека и

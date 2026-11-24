@@ -46,6 +46,11 @@ from conversation context. If vague or ambiguous you MUST prompt for available c
    deltas of the change. If `operator-checklist.md` / `implementation-notes.md`
    exist — read them too.
 
+   **Preflight (warn, не стоп)**: `git status --porcelain -- specs/changes/<name>/`
+   непусто → предупреди: «артефакты change не закоммичены — apply пойдёт от
+   незафиксированной версии (может уехать от ревьюенной)». Предложи
+   закоммитить — по общему правилу только с разрешения оператора.
+
 4. **Show current progress**
 
    Display:
