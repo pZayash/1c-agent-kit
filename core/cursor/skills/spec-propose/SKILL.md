@@ -91,6 +91,21 @@ After completing all artifacts, summarize:
 - What's ready: "All artifacts created! Ready for implementation."
 - Prompt: "Invoke `spec-apply` or ask me to implement to start working on the tasks."
 
+## Поэтапный режим (staged)
+
+**Когда**: явный запрос («по шагам», «только proposal», «поэтапно»),
+preset оператора `specialist`/`executive` или `proposal_first=on` в
+карточке (`docs/ai/operators.md`). Иначе — all-in-one.
+
+**Поведение**: шаги 1–2 как обычно, на шаге 3 создать **только**
+`proposal.md`, обновить секцию «Артефакты», валидировать — и стоп.
+
+Финал вместо «All artifacts created»:
+
+> Proposal готов. Следующий артефакт — design (рекомендуемая роль:
+> аналитик/developer). Продолжить: `spec-continue <name>` — здесь или у
+> другого оператора (артефакты в git, handoff = имя change).
+
 ## Adversarial authoring (opt-in)
 
 **Когда**: только по явному запросу («adversarial», «совет моделей»,

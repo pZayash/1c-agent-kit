@@ -83,6 +83,20 @@ consumer-overlay ограничен whitelist'ом файлов выше.
 1. **propose** (скилл `spec-propose`): `kit_spec.py new <id>` → артефакты в
    порядке proposal → design → tasks → (дельты). Правила каждого — через
    `instructions`.
+   **Поэтапный режим**: propose пишет только proposal, дальше скилл
+   `spec-continue` — один артефакт за вызов, advisory commit-gate между
+   артефактами. Триггеры: явный запрос, preset specialist/executive,
+   `proposal_first=on`. Handoff между ролями — через git + имя change
+   (`spec-continue <id>` в сессии следующего оператора):
+
+   | Артефакт | Рекомендуемая роль |
+   | --- | --- |
+   | proposal | постановщик / любой preset |
+   | design | аналитик / developer |
+   | tasks | developer |
+   | apply | developer |
+
+   Роли advisory, не гейт.
 2. **apply** (скилл `spec-apply`): реализация по чекбоксам `tasks.md`,
    прогресс — `status`. Дрифт требований по ходу — фиксировать (см. скилл).
 3. **sync** (скилл `spec-sync`, проза): merge дельт в `specs/<cap>/`.
