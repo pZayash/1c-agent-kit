@@ -4,6 +4,12 @@
 Every skill dir under the given roots must contain SKILL.md with frontmatter
 holding non-empty `name` (== dir name) and `description`.
 
+Lint also checks the portable discovery subset used by Devin ACP, DSH and Pi:
+`triggers` is rejected (Devin treats it as the invocation list, so textual
+trigger phrases silently make the skill non-invocable), invocation controls use
+canonical `disable-model-invocation` / `user-invocable`, and portable name /
+description limits are enforced or warned about.
+
   lint ROOT [ROOT...]   - report FAIL/WARN per skill; exit 1 on any FAIL
   fix  ROOT [ROOT...]   - repair what is safely repairable:
                           * no frontmatter      -> inject block (name=dir,
@@ -22,8 +28,18 @@ import sys
 from pathlib import Path
 
 KEY_RE = re.compile(r'^([A-Za-z_-][\w-]*):(?:[ \t]*(.*))?$')
-NAME_OK_RE = re.compile(r'^[a-z0-9-]+$')
+NAME_OK_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 MAX_DESC = 160
+MAX_PORTABLE_NAME = 64
+MAX_PORTABLE_DESC = 1024
+CURSOR_ONLY_KEYS = {'alwaysApply', 'globs'}
+LEGACY_INVOCATION_KEYS = {
+    'disableModelInvocation': 'disable-model-invocation',
+    'modelInvocable': 'disable-model-invocation',
+    'userInvocable': 'user-invocable',
+}
+INVOCATION_KEYS = ('disable-model-invocation', 'user-invocable')
+BOOL_WORDS = {'true', 'false', 'yes', 'no', 'on', 'off', '1', '0'}
 
 
 def split_frontmatter(text):
@@ -68,6 +84,35 @@ def field_nonempty(fm_lines, keys, name):
             continue
         break
     return False
+
+
+def unquote_inline(value):
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+        return value[1:-1]
+    return value
+
+
+def field_text(fm_lines, keys, name):
+    """Best-effort scalar text for length checks; folded blocks are joined."""
+    if name not in keys:
+        return ''
+    inline, idx = keys[name]
+    inline = inline.strip()
+    if inline and inline not in ('|', '>', '|-', '>-', '|+', '>+'):
+        return unquote_inline(inline)
+    parts = []
+    for line in fm_lines[idx + 1:]:
+        if line[:1] in (' ', '\t'):
+            if line.strip():
+                parts.append(line.strip())
+            continue
+        break
+    return ' '.join(parts)
+
+
+def bool_like(value):
+    return unquote_inline(value).lower() in BOOL_WORDS
 
 
 def derive_description(body_lines, fallback):
@@ -149,12 +194,32 @@ def check_skill(d):
     keys = top_keys(fm)
     if not field_nonempty(fm, keys, 'name'):
         sk.fail('frontmatter: name missing/empty', fixable=True)
-    elif keys['name'][0].strip().strip('"\'') != sk.name:
-        sk.fail(f'name mismatch: "{keys["name"][0].strip()}" != dir "{sk.name}"')
+    else:
+        skill_name = unquote_inline(keys['name'][0].strip())
+        if skill_name != sk.name:
+            sk.fail(f'name mismatch: "{keys["name"][0].strip()}" != dir "{sk.name}"')
+        elif not NAME_OK_RE.match(skill_name):
+            sk.fail(f'frontmatter: name "{skill_name}" is not portable kebab-case [a-z0-9] with single hyphens')
+        elif len(skill_name) > MAX_PORTABLE_NAME:
+            sk.warn(f'name length {len(skill_name)} exceeds portable limit {MAX_PORTABLE_NAME}')
     if not NAME_OK_RE.match(sk.name):
-        sk.warn(f'dir name "{sk.name}" not [a-z0-9-]')
+        sk.warn(f'dir name "{sk.name}" not portable kebab-case [a-z0-9] with single hyphens')
     if not field_nonempty(fm, keys, 'description'):
         sk.fail('frontmatter: description missing/empty', fixable=True)
+    elif len(field_text(fm, keys, 'description')) > MAX_PORTABLE_DESC:
+        sk.warn(f'description exceeds portable limit {MAX_PORTABLE_DESC} chars')
+    if 'triggers' in keys:
+        sk.fail('frontmatter: key "triggers" is not portable; move trigger phrases into description '
+                '(Devin treats unknown trigger values as no invocation)')
+    for key in sorted(CURSOR_ONLY_KEYS):
+        if key in keys:
+            sk.warn(f'frontmatter: Cursor-only key "{key}" is ignored by Agent Skills harnesses')
+    for legacy, canonical in LEGACY_INVOCATION_KEYS.items():
+        if legacy in keys:
+            sk.fail(f'frontmatter: key "{legacy}" is unsupported; use "{canonical}"')
+    for key in INVOCATION_KEYS:
+        if key in keys and not bool_like(keys[key][0]):
+            sk.fail(f'frontmatter: key "{key}" must be boolean-like (true/false)')
     return sk
 
 
