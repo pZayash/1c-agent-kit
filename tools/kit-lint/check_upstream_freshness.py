@@ -24,6 +24,9 @@ Exit 0 — чисто, exit 1 — находки. В kit — гейт (CI); в k
 
 Использование:
     python tools/kit-lint/check_upstream_freshness.py [KIT_ROOT] [--online]
+        [--extra=path/to/upstream-sources.json]
+    --extra — consumer-реестр источников (повторяемый); относительные пути
+    внутри резолвятся от каталога файла. Дубль id источника kit игнорируется.
 """
 
 import json
@@ -80,9 +83,16 @@ def gh_json(url):
         return json.loads(r.read())
 
 
+def _base(src, kit_root):
+    """Корень для относительных путей источника: kit_root для kit-реестра,
+    каталог extra-файла для consumer-реестра (--extra)."""
+    return Path(src.get("_base") or kit_root)
+
+
 def check_git_sync(src, kit_root, online, findings):
     sid = src["id"]
-    state_path = kit_root / src["sync_state"]
+    base = _base(src, kit_root)
+    state_path = base / src["sync_state"]
     if not state_path.is_file():
         findings.append(("WARN", f'{sid}: нет {src["sync_state"]} — '
                                  "история синка неизвестна"))
@@ -113,7 +123,7 @@ def check_git_sync(src, kit_root, online, findings):
                                  f"{src['sync_state']}"))
         return
 
-    clone = kit_root / src["clone"]
+    clone = base / src["clone"]
     ref = src.get("remote_ref", "origin/main")
     if clone.is_dir():
         ok, _ = git(["rev-parse", "--verify", "--quiet", ref], cwd=clone)
@@ -135,7 +145,7 @@ def check_git_sync(src, kit_root, online, findings):
         else:
             ok, out = git(["ls-remote", repo_url,
                            f"refs/heads/{ref.split('/')[-1]}"],
-                          cwd=kit_root, timeout=NET_TIMEOUT)
+                          cwd=base, timeout=NET_TIMEOUT)
             if not ok or not out:
                 findings.append(("WARN", f"{sid}: ls-remote не удался — "
                                          "remote не проверен"))
@@ -149,8 +159,9 @@ def check_git_sync(src, kit_root, online, findings):
 def check_pypi_pin(src, kit_root, online, findings):
     sid = src["id"]
     pins = {}
+    base = _base(src, kit_root)
     for rel in src.get("pin_files", []):
-        p = kit_root / rel
+        p = base / rel
         if not p.is_file():
             findings.append(("WARN", f"{sid}: нет pin-файла {rel}"))
             continue
@@ -184,7 +195,7 @@ def check_pypi_pin(src, kit_root, online, findings):
 def check_github_release_pin(src, kit_root, online, findings):
     """Версия в pin_file vs последний GitHub release (с/без pre)."""
     sid = src["id"]
-    pin_path = kit_root / src["pin_file"]
+    pin_path = _base(src, kit_root) / src["pin_file"]
     if not pin_path.is_file():
         findings.append(("WARN", f"{sid}: нет pin-файла {src['pin_file']}"))
         return
@@ -239,8 +250,12 @@ def check_github_watch(src, kit_root, online, findings):
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    online = "--online" in sys.argv
-    roots = [a for a in sys.argv[1:] if not a.startswith("-")]
+    args = sys.argv[1:]
+    online = "--online" in args
+    extra_paths = [Path(a.split("=", 1)[1]) for a in args
+                   if a.startswith("--extra=")]
+    roots = [a for a in args
+             if not a.startswith("-")]
     kit_root = Path(roots[0]).resolve() if roots else (
         Path(__file__).resolve().parents[2])
 
@@ -250,6 +265,28 @@ def main() -> int:
               "вендорных источников", file=sys.stderr)
         return 1
     sources = json.loads(cfg_path.read_text(encoding="utf-8"))["sources"]
+
+    # Consumer-реестры (--extra=path, повторяемый): источники уровня проекта.
+    # Относительные пути внутри резолвятся от каталога файла, не от kit_root.
+    for extra in extra_paths:
+        if not extra.is_file():
+            print(f"WARN: нет {extra} — consumer-реестр источников",
+                  file=sys.stderr)
+            continue
+        try:
+            extra_sources = json.loads(
+                extra.read_text(encoding="utf-8"))["sources"]
+        except (ValueError, KeyError) as e:
+            print(f"WARN: {extra}: не JSON-реестр ({e})", file=sys.stderr)
+            continue
+        for src in extra_sources:
+            src["_base"] = str(extra.resolve().parent)
+        sources.extend(extra_sources)
+
+    # kit-id главнее consumer-дубля (иначе двойные предупреждения)
+    seen_ids = set()
+    sources = [s for s in sources
+               if not (s.get("id") in seen_ids or seen_ids.add(s.get("id")))]
 
     findings = []
     for src in sources:

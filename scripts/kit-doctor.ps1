@@ -12,7 +12,10 @@ param(
 
     [string]$HarnessRel = "harness",
 
-    [switch]$SkipDeps
+    [switch]$SkipDeps,
+
+    # Network for freshness checks (PyPI/GitHub/ls-remote; timeouts inside the checker)
+    [switch]$Online
 )
 
 $ErrorActionPreference = "Continue"
@@ -262,10 +265,18 @@ if (Test-Path -LiteralPath $harness) {
     # 9b. kit-lint suite (WARN only in doctor; in kit CI these are gates):
     #     core purity, cross-layer links, stack structural rules.
     if ($py) {
+        # consumer source registry + online mode - check_upstream_freshness.py
+        # only; the other checks do not accept extra arguments
+        $freshnessArgs = @()
+        $consumerReg = Join-Path $root ".kit\upstream-sources.json"
+        if (Test-Path -LiteralPath $consumerReg) { $freshnessArgs += "--extra=$consumerReg" }
+        if ($Online -or $env:KIT_DOCTOR_ONLINE -eq "1") { $freshnessArgs += "--online" }
         foreach ($chk in @("check_core_purity.py", "check_cross_layer_links.py", "kit_lint.py", "check_upstream_freshness.py")) {
             $script = Join-Path $harness "tools\kit-lint\$chk"
             if (-not (Test-Path -LiteralPath $script)) { continue }
-            $cOut = & $py.Source $script $harness 2>&1
+            $chkArgs = @($script, $harness)
+            if ($chk -eq "check_upstream_freshness.py") { $chkArgs += $freshnessArgs }
+            $cOut = & $py.Source @chkArgs 2>&1
             if ($LASTEXITCODE -eq 0) {
                 Write-Ok "kit-lint $($chk -replace '\.py$','')"
             } else {

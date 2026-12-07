@@ -7,7 +7,7 @@
 
 ## Каталог
 
-```
+```text
 specs/
 ├── .kit-spec.json                 # маркер {"spec_format": 1}
 ├── <cap>/spec.md                  # библиотека слитых спек (capability dirs)
@@ -83,12 +83,40 @@ consumer-overlay ограничен whitelist'ом файлов выше.
 1. **propose** (скилл `spec-propose`): `kit_spec.py new <id>` → артефакты в
    порядке proposal → design → tasks → (дельты). Правила каждого — через
    `instructions`.
+   **Поэтапный режим**: propose пишет только proposal, дальше скилл
+   `spec-continue` — один артефакт за вызов, advisory commit-gate между
+   артефактами. Триггеры: явный запрос, preset specialist/executive,
+   `proposal_first=on`. Handoff между ролями — через git + имя change
+   (`spec-continue <id>` в сессии следующего оператора):
+
+   | Артефакт | Рекомендуемая роль |
+   | --- | --- |
+   | proposal | постановщик / любой preset |
+   | design | аналитик / developer |
+   | tasks | developer |
+   | apply | developer |
+
+   Роли advisory, не гейт.
 2. **apply** (скилл `spec-apply`): реализация по чекбоксам `tasks.md`,
    прогресс — `status`. Дрифт требований по ходу — фиксировать (см. скилл).
 3. **sync** (скилл `spec-sync`, проза): merge дельт в `specs/<cap>/`.
    Автоматизации нет — scope контролирует агент.
 4. **archive** (скилл `spec-archive` → `kit_spec.py archive`): гейты →
    move в `changes/archive/YYYY-MM-DD-<id>`.
+
+**Гейты качества (advisory, не блокеры):**
+
+- **Adversarial authoring** (в propose, opt-in) — дорогие/архитектурные
+  артефакты пишутся раундом author→reviewer→примирение + `*.council.md`
+  audit trail. Триггер — явный запрос оператора, не дефолт.
+  Механика — в скилле `spec-propose`.
+- **spec-verify** (между apply и archive) — семантическая сверка
+  реализации с артефактами: completeness (tasks + spec coverage),
+  correctness (инвертированные REMOVED/RENAMED-чеки по baseline
+  `specs/<cap>/spec.md`), coherence (design/паттерны). Отчёт advisory —
+  archive его не требует. Скилл `spec-verify`.
+- **Preflight в apply** — незакоммиченные артефакты change → warn
+  (apply от незафиксированной версии).
 
 Доктрина **dissolve**: содержимое change по мере реализации максимально
 переносится в кодовую базу (анкеры code-as-spec, комментарии, ADR, docs/).
@@ -114,6 +142,14 @@ consumer-overlay ограничен whitelist'ом файлов выше.
   Нет границ — секцию не добавлять. Triage gate (прочтение логов прогона) —
   чекбокс в `operator-checklist.md`.
 - Решения — с причиной («почему так, а не иначе»).
+- **ADR-гейт**: при наличии `docs/adr/` у потребителя перед дизайном —
+  `python tools/adr/adr.py in-force`; дизайн согласован с
+  действующими ADR, расхождение — через `Open Questions` + новый ADR с
+  `Supersedes:`. Секция **«ADR-контекст»** — манифест просмотренных
+  in-force, diverge и новых ADR (обязательна при `docs/adr/` или когда
+  change создаёт ADR; при ревью — проверка соблюдения гейта, при
+  archive — повод поднять `proposed` → `accepted`).
+  Канон: [ADR-FORMAT.md](ADR-FORMAT.md) §In-force гейт design.
 
 ### tasks.md
 

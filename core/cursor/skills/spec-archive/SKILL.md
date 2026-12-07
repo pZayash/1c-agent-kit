@@ -31,6 +31,12 @@ from conversation context. If vague or ambiguous you MUST prompt for available c
    python harness/tools/kit-spec/kit_spec.py status "<name>" --json
    ```
 
+   **Verify (advisory, не гейт)**: для крупных change (много tasks,
+   дельты со спеками, дочерние исполнители) — порекомендуй прогон
+   `/spec-verify` до archive: семантическая сверка реализации с
+   артефактами. Не блокер — archive сохраняет свои гейты; одно
+   предложение, не уговаривать.
+
    **If artifacts are missing (proposal/design/tasks = false):**
    - Display warning listing missing artifacts
    - Use **AskUserQuestion tool** to confirm user wants to proceed

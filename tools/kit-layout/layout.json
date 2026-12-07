@@ -32,7 +32,8 @@
       "target": "tools",
       "include": [
         "sandbox",
-        "docs-links"
+        "docs-links",
+        "adr"
       ],
       "local_manifest": ".kit/local-tools.txt"
     },

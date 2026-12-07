@@ -89,6 +89,7 @@ sha256, gitignored) и lock `.kit/lock`. Локальные манифесты
 | `harness/tools/answer42` | [stacks/1c/tools/answer42](stacks/1c/tools/answer42/README.md) |
 | `harness/tools/rights-xml-lint` | `harness/stacks/1c/tools/rights-xml-lint` |
 | `harness/tools/docs-links` | [core/tools/docs-links](core/tools/docs-links/README.md) |
+| `tools/adr` (consumer) | [core/tools/adr](core/tools/adr/README.md) |
 | `harness/tools/sandbox` | `harness/core/tools/sandbox` |
 | `harness/tools/git-partial-stage.py` | `harness/core/tools/git-partial-stage.py` |
 | `harness/docs/ai/*` (общий канон) | `harness/core/docs/ai/*` |
@@ -105,6 +106,7 @@ sha256, gitignored) и lock `.kit/lock`. Локальные манифесты
 
 ```bash
 bash harness/scripts/kit-doctor.sh .                        # агрегированная диагностика
+bash harness/scripts/kit-doctor.sh --online .               # + свежесть источников vs remote
 python harness/tools/kit-layout/kit_layout.py verify .      # все ресурсы раскладки
 ```
 
@@ -337,9 +339,12 @@ no-op и зелёный verify опаснее явной ошибки.
 секций `#### stack:`). Рядом —
 `check_upstream_freshness.py` (дрейф вендорных источников: возраст sync и
 расхождение с remote по реестру `upstream-sources.json`; `--online` —
-сверка с ls-remote/PyPI). Запускается из kit-doctor (WARN, offline) и как
-неблокирующее напоминание из `hooks/pre-push` (нужен `git config
-core.hooksPath hooks`).
+сверка с ls-remote/PyPI/GitHub releases; `--extra=<файл>` — consumer-реестр
+источников, относительные пути внутри резолвятся от его каталога, дубли id
+kit игнорируются). Запускается из kit-doctor (WARN, offline; `--online` /
+`KIT_DOCTOR_ONLINE=1` — сверка с remote; consumer-реестр подхватывается из
+`.kit/upstream-sources.json`) и как неблокирующее напоминание из
+`hooks/pre-push` (нужен `git config core.hooksPath hooks`).
 
 ### kit-agent: хуки и guard-правила для агентов
 
@@ -409,6 +414,12 @@ Frontmatter skills (`name`/`description` в `SKILL.md`) —
 ensureSkillFrontmatter): fix инжектирует блок или дописывает поля перед
 закрывающим `---`, не переформатируя YAML; `name` ≠ каталога — только
 ручной fix. Входит WARN-чеком в `kit-doctor` и шагом в `harness-promote`.
+Портативный discovery (Devin ACP / DSH / Pi): триггерные фразы держим в
+`description`; invocation управляется только canonical boolean-ключами
+`disable-model-invocation` и `user-invocable`. Ключ `triggers` запрещён:
+в Devin он означает не NL-триггеры, а invocation-list, поэтому текстовые
+фразы молча делают skill невидимым. Cursor-only `alwaysApply`/`globs` —
+WARN: переносимости не дают.
 
 - Linux: нативные `link-*.sh` (`ln -sfn`).
 - Windows: `link-*.ps1` (`mklink /J`; file `mklink`, при отсутствии прав —
@@ -525,8 +536,8 @@ ensureSkillFrontmatter): fix инжектирует блок или дописы
   `setup-project-symlinks.sh` целиком (`src/cf` — layout потребителя).
 - **Нет node / python / rtk на голом Windows-worktree** — слот Docker
   уже содержит их в образе; 42/`features` — нет. Скрипт
-  `init-kit-deps` (`-Install`) ставит core-зависимости (`core/core.json`)
-  + зависимости выбранных стеков (`stacks/<id>/stack.json`). **Не** `openspec init`
+  `init-kit-deps` (`-Install`) ставит core-зависимости (`core/core.json`) и
+  зависимости выбранных стеков (`stacks/<id>/stack.json`). **Не** `openspec init`
   (спеки — `kit_spec.py`, scaffold безопасен). **Не** `rtk init` (CLAUDE.md). Канон:
   [core/docs/ai/kit-host-deps.md](core/docs/ai/kit-host-deps.md).
 - **Пути в разном регистре (Win/macOS)** — NTFS не видит
