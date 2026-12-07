@@ -43,9 +43,8 @@ Generic-советы «пишите тесты» — не находки.
 - Скилл **user-invoked** (`disable-model-invocation`): агент не тянется к нему
   сам. Гладкая сессия даёт мало — не гонять «на всякий случай».
 
-Не путать с [close-chat](../close-chat/SKILL.md) (закрытие/коммит) и
-[review](../review/SKILL.md) (вердикт по коду). Retro смотрит не на код, а на
-среду, в которой агент работал.
+Не путать с [close-chat](../close-chat/SKILL.md) (закрытие/коммит) и внешним
+код-ревью. Retro смотрит не на код, а на среду, в которой агент работал.
 
 ## Аргумент
 
@@ -118,8 +117,8 @@ lint/typecheck/test) — отдельная находка.
 
 Реализация несёт максимум **контекстного давления**: исследование, код,
 отладка. Ревьювер получает дифф и почти не тратит контекст. Поэтому новое
-правило идёт туда, где есть место его применить — в ревью
-([review](../review/SKILL.md), субагент `reviewer`), **не** в `AGENTS.md`,
+правило идёт туда, где есть место его применить — во внешнее код-ревью
+(ad hoc reviewer-тред), **не** в `AGENTS.md`,
 который грузится в каждую сессию. `AGENTS.md` — для navigation pointers и
 почти ничего больше.
 
@@ -203,7 +202,7 @@ Task/Explore-агенты (Cursor, Claude Code, Devin, pi) — та же дел�
 
 ## Границы
 
-- **Не правит код** сессии — это [review](../review/SKILL.md) / code-review.
+- **Не правит код** сессии — это внешнее code-review.
 - **Не пишет** `memory/`, `docs/`, `AGENTS.md`, skills, hooks, `guards.json`
   автоматически — только по выбору оператора.
 - **Не заменяет** [close-chat](../close-chat/SKILL.md) (архивация/очистка/коммит)
@@ -229,8 +228,6 @@ Task/Explore-агенты (Cursor, Claude Code, Devin, pi) — та же дел�
 
 - [close-chat](../close-chat/SKILL.md) — закрытие сессии; шаг 0б memory → docs.
 - [handoff](../handoff/SKILL.md) — снимок сессии для продолжения.
-- [review](../review/SKILL.md) / [review-request](../review-request/SKILL.md) —
-  вердикт по коду; ревьювер — адресат стандартов.
 - [harness-promote](../harness-promote/SKILL.md) — перенос kit-правок.
 - [agent-session-lessons.md](../../../docs/ai/agent-session-lessons.md) —
   memory → docs (уроки, которые агент решил сам).

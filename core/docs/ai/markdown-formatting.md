@@ -154,7 +154,7 @@ markdown. Чекбокс должен быть написан как `- [ ]` и�
 **Правильно:**
 
 - `docs/ai/skillopt-pilot-task.md`
-- `handoffs/skillopt-pilot/r2-request.md`
+- `handoffs/skillopt-pilot/brief.md`
 - `tools/skillopt-mine-cases/mine_query_rule.py`
 
 **Неправильно (для новых файлов):**

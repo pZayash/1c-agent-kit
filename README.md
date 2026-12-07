@@ -573,7 +573,7 @@ bash harness/scripts/link-cc-1c-skills.sh . .kit/local-skills.txt
 
 **Срез A:** caveman, spec-*, explore, …  
 **Срез B (workflow):** handoff, close-chat, load-changed-files, bsl-check,
-architect-apply, review, review-request, retro.
+architect-apply, retro.
 
 Mid-pipeline core-скиллы (handoff, close-chat, architect-apply,
 orchestrated-child, orchestrator) переписаны линейно без 1С; 1С-шаги — в
