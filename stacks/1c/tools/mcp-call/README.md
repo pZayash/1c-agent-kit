@@ -49,6 +49,24 @@ bash tools/mcp-call/mcp-call.sh execute_code_safe_transaction @path/to/args.json
 **Песочница:** в Docker (`/.dockerenv`) `127.0.0.1` → `host.docker.internal`.
 Старый вызов `python tools/mcp-call/mcp-call.py …` по-прежнему работает (делегат).
 
+## unica-call — stdio MCP orchestrator
+
+`unica-call.py` — отдельный CLI для `unica.exe mcp` (stdio, не HTTP MCP 1С).
+Делает initialize-handshake, вызывает `unica.*`, дожидается async task через
+`unica.task.result` и печатает `structuredContent` одним JSON.
+
+```bash
+python tools/mcp-call/unica-call.py --list
+python tools/mcp-call/unica-call.py --schema unica.apply
+python tools/mcp-call/unica-call.py unica.view '{"at": "main:Catalog.Валюты", "limit": 5}'
+python tools/mcp-call/unica-call.py unica.check '{}' --timeout 900
+```
+
+По умолчанию exe ищется в `%USERPROFILE%\unica-runtime\bin\<target>\unica.exe`
+или в `UNICA_EXE`; можно задать `--exe`. Рантайм держать вне чекаута в
+owner-only ACL каталоге. Коды выхода: `0` успех, `1` ошибка tool, `2` JSON-RPC,
+`3` транспорт/дедлайн, `4` аргументы.
+
 ## Конфигурация
 
 Файл конфигурации ищется **в корне репозитория** (текущая рабочая директория), в порядке:
