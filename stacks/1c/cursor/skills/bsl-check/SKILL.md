@@ -94,7 +94,7 @@ Reserve-sandbox на Windows: junction `tools/bsl-check` внутри конте
 битая ссылка на `/mnt/host/c/...`; это ещё одна причина использовать прямой
 host Python.
 
-Agent-slot: rebuild образа, linux-дерево копируется на `docker build`.
+Linux workspace: rebuild образа, linux-дерево копируется на `docker build`.
 
 ## Коды возврата
 

@@ -180,5 +180,5 @@ echo "Other hosts: pull this pin, then run the same script with NO flags (not --
 echo "Do not commit exe/app/runtime/${LINUX_DIR}."
 echo "Smoke: python harness/stacks/1c/tools/bsl-check/check-bsl.py --which"
 echo "        python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error <file.bsl>"
-echo "Agent-slot image copies linux tree at docker build — rebuild slots after bump."
+echo "Linux workspace image copies linux tree at docker build — rebuild image after bump."
 echo "Sidecar install: pass --local (slot image / emergency). New installs: cache, not worktree."

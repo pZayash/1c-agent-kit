@@ -2,7 +2,7 @@
 
 `agent-sandbox` — **legacy fallback** для харнесса с жёстким permission
 allowlist, где прямой запуск Python/pip заблокирован. Для `pi`, `dsh`, `bb`,
-Devin и agent-slot это **не канон**: запускай инструменты напрямую.
+Devin и Linux workspace это **не канон**: запускай инструменты напрямую.
 
 Причина перевода в reserve:
 
@@ -25,11 +25,11 @@ bash tools/sandbox/run.sh pip install -r tools/sandbox/requirements.txt
 
 Не используй sandbox:
 
-- в agent-slot — слот сам изолированная Linux-среда;
+- в Linux workspace — workspace сам изолированная Linux-среда;
 - в `pi`, `dsh`, `bb`, Devin — прямой запуск разрешён или управляется своим
   permission flow;
 - для 1С/`1cv8.exe`, `git`, kit-layout/namespace operations — они всё равно
-  должны идти на хосте или в слоте.
+  должны идти на хосте или в workspace.
 
 ## Почему не security boundary
 

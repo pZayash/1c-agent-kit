@@ -1,11 +1,11 @@
 #!/bin/bash
 # Обертка для выполнения команд внутри изолированного контейнера agent-sandbox.
 #
-# Agent-slot: Docker недоступен — инструменты установлены нативно, запускаем напрямую.
 # Хост (Windows/Linux с Docker): прозрачный запуск в sandbox-контейнере.
+# Без Docker — fallback: прямой запуск на текущей машине.
 # Per-workspace: у каждого репозитория свой контейнер agent-sandbox-<id>.
 if ! command -v docker >/dev/null 2>&1; then
-    # ponytail: в agent-slot часто только python3, без symlink python
+    # ponytail: в минимальных Linux-средах часто только python3, без symlink python
     if [ "${1:-}" = "python" ] && ! command -v python >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
         shift
         set -- python3 "$@"
@@ -115,6 +115,7 @@ if [[ -f "${ENV_FILE}" ]]; then
 fi
 # В контейнере нет дисплея — web-test только headless (перекрывает значение из .env)
 SANDBOX_ENV_ARGS+=(-e WEB_TEST_HEADLESS=1)
+SANDBOX_ENV_ARGS+=(-e AGENT_SANDBOX=true)
 
 # Выполняем переданную команду (WORKDIR образа = /workspace; .env — через python-dotenv в скриптах)
 # Git Bash/MSYS: не конвертировать /workspace → C:/Program Files/Git/workspace

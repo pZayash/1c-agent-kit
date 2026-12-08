@@ -16,9 +16,9 @@
 См. также: [безопасный протокол shell](shell-safety-playbook.md),
 [песочница Docker](sandbox.md) (если есть у потребителя).
 
-**Agent-slot:** allowlist/`run.sh` — про **хост**. В изолированном слоте агент
+**Linux workspace:** allowlist/`run.sh` — про **хост**. В изолированном workspace агент
 может запускать `python3`/`pip` напрямую, без обёртки песочницы.
-См. [sandbox.md § Agent-slot](sandbox.md).
+См. [sandbox.md](sandbox.md).
 
 ## Где лежит конфиг
 

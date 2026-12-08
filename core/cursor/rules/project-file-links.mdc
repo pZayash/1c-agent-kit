@@ -1,5 +1,5 @@
 ---
-description: Кликабельные ссылки на файлы репозитория в ответах агентов (Cursor, Composer, agent-slot)
+description: Кликабельные ссылки на файлы репозитория в ответах агентов (Cursor, Composer, IDE)
 alwaysApply: true
 ---
 
@@ -39,7 +39,7 @@ alwaysApply: true
 
 - Путь от **корня репозитория** (`src/…`, корень исходников из `.kit.json`
   и т.п.), разделитель `/`.
-- Agent-slot: не `/work/src/…` — всё равно `src/…`.
+- Linux workspace: не `/work/src/…` — всё равно `src/…`.
 - Строка без кода → `[](path#Ln)`; citation только с непустым телом.
 
 ## Запрещено (не открывается)

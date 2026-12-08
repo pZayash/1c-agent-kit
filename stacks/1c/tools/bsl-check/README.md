@@ -93,7 +93,7 @@ bash harness/stacks/1c/tools/bsl-check/update-bsl-language-server.sh --latest
 3. В потребителе: bump gitlink `harness`.
 4. Другие хосты: `git pull` → снова скрипт **без** флагов (докачает новый пин
    в кэш).
-5. Agent-slot: образ `COPY` linux-дерево на **build**. После бампа — rebuild
+5. Linux workspace: образ `COPY` linux-дерево на **build**. После бампа — rebuild
    слотов. До follow-up Dockerfile: `--local` или sidecar на машине сборки.
 
 ## Проверка что работает
@@ -104,7 +104,7 @@ python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error conf/
 ```
 
 `--help` и `--which` не запускают BSLLS. Нужен прогон по `.bsl`. В слоте
-(`AGENT_SLOT=true`): `python3 tools/bsl-check/check-bsl.py …` напрямую
+в Linux workspace: `python3 tools/bsl-check/check-bsl.py …` напрямую
 (`BSL_LANGUAGE_SERVER` в образе).
 
 **Windows + Docker sandbox:** `tools/bsl-check` — junction с абсолютным

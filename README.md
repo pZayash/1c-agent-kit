@@ -323,7 +323,7 @@ no-op и зелёный verify опаснее явной ошибки.
 `plan --strict` — exit 1 при pending-действиях или foreign-ns (гейт паритета
 для CI/валидации).
 
-**Symlink-корень — не FOREIGN-NS.** Agent-slot отдаёт worktree как
+**Symlink-корень — не FOREIGN-NS.** Linux workspace отдаёт worktree как
 `/work -> /srv/agent-worktrees/agent-N`: ссылки хранят написание `/work/...`,
 а `bootstrap`/engine резолвят корень в `/srv/...`. Guard сравнивает **realpath
 цели с realpath корня** (`_link-common.sh: kit_canonical_path`,

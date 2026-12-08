@@ -48,8 +48,6 @@ usage() {
 
 ARGS_JSON — JSON-объект или @path/to/file.json (UTF-8).
 
-Слоты agent-container с хоста (без записи в .mcp.json):
-  bash docker/agent-container/mcp-call-slot.sh N version_get
 EOF
 }
 
@@ -135,9 +133,9 @@ normalize_rpc_url() {
 
 url_for_sandbox_if_needed() {
     local url="$1"
-    # Agent-slot: /.dockerenv есть, но MCP — localhost самого контейнера, не хоста.
-    # AGENT_SLOT=true выставляется в ENV образа агента.
-    if [[ ! -f "/.dockerenv" || "${AGENT_SLOT:-}" == "true" ]]; then
+    # Только reserve agent-sandbox: localhost внутри контейнера — не хост.
+    # Agent Workspaces v2 используют локальный ibsrv в самом workspace, rewrite там запрещён.
+    if [[ "${AGENT_SANDBOX:-}" != "true" ]]; then
         printf '%s' "$url"
         return 0
     fi

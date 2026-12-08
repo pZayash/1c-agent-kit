@@ -1,15 +1,15 @@
 # Кликабельные ссылки на файлы проекта
 
-Канон для ответов агентов в **Cursor** (чат, Composer, agent-slot) и для markdown в репозитории.
+Канон для ответов агентов в IDE и для markdown в репозитории.
 Краткое правило IDE: [.agents/rules/project-file-links.mdc](../../../../.agents/rules/project-file-links.mdc).
 
 ## Зачем
 
 Пути с кириллицей (`conf/CommonModules/яя_…`, `conf/Documents/ЗаказПокупателя/…`) часто
 ломаются, если агент или рендерер подставляет **percent-encoding** (`%D1%8F%D1%8F_…`).
-Такие ссылки в agent-slot и на хосте **не открываются** по клику.
+Такие ссылки в IDE **не открываются** по клику.
 
-Примеры **сломанных** ссылок (не кликабельны в Cursor, в т.ч. agent-slot):
+Примеры **сломанных** ссылок (не кликабельны в IDE):
 
 ```text
 conf/CommonModules/%D1%8F%D1%8F_%D0%A3%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%D0%9E%D0%BF%D0%BB%D0%B0%D1%82%D1%8B%D0%9F%D1%80%D0%BE%D0%B4%D0%B0%D0%B6%D0%B8/Ext/Module.bsl
@@ -94,10 +94,10 @@ conf/CommonModules/%D1%8F%D1%8F_%D0%A3%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%D0%9E
 ## Обязательные правила пути
 
 - От **корня репозитория**: `conf/…`, `docs/…`, `specs/…` — не `/work/conf/…`, не `c:\…`.
-- Разделитель **`/`** (даже если агент в Linux agent-slot).
+- Разделитель **`/`** (даже если агент в Linux workspace).
 - Кириллица и пробелы — **как на диске**, без `encodeURI` / `%D0%…`.
-- В agent-slot workspace = `/work`, но в ссылках всё равно `conf/…` — Cursor на хосте
-  резолвит от корня открытого worktree.
+- Даже если workspace в контейнере = `/work`, в ссылках всё равно `conf/…` — IDE
+  резолвит от корня открытого проекта.
 
 ## Не работает — не использовать
 
@@ -114,7 +114,7 @@ conf/CommonModules/%D1%8F%D1%8F_%D0%A3%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%D0%9E
 | Code citation с `#L42` в заголовке | якорь только в markdown `[](path#L42)` |
 | Code citation с префиксом списка | `- ```12:34:path` ломает разбор |
 
-## Agent-slot и хост
+## Linux workspace и хост
 
 Поведение **одинаковое**: UTF-8 markdown или code citation от корня git.
 Различие только в cwd агента (`/work` в слоте) — на формат ссылок не влияет.

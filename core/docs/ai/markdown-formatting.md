@@ -123,7 +123,7 @@ markdown. Чекбокс должен быть написан как `- [ ]` и�
 
 ## Ссылки на файлы проекта
 
-Канон всех форматов (code citation, markdown, `#L`, agent-slot, антипаттерны):
+Канон всех форматов (code citation, markdown, `#L`, антипаттерны):
 [project-file-links.md](project-file-links.md).
 
 Кратко для `.md` в репозитории:
@@ -143,7 +143,7 @@ markdown. Чекбокс должен быть написан как `- [ ]` и�
 - голый `conf/CommonModules/%D1%8F%D1%8F_…/Module.bsl` без `[]()`
 - `` `conf/…/file.bsl` `` в ответе агента вместо markdown-ссылки
 
-**Обоснование**: Cursor (в т.ч. agent-slot) не открывает encoded и «голые» пути как file-links.
+**Обоснование**: IDE не открывает encoded и «голые» пути как file-links.
 
 ## Имена новых файлов — только латиница
 

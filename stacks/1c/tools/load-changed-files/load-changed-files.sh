@@ -3,7 +3,6 @@
 # Kit load engine — consumer root ищется подъёмом от каталога движка до маркера
 # (см. _resolve_consumer_root): после миграции на слои движок лежит в
 # harness/stacks/1c/tools/load-changed-files, до неё — в harness/tools/load-changed-files.
-# Agent-slot CRLF wrapper — в корневом load-changed-files.sh потребителя.
 
 # ==============================================================================
 # Скрипт для загрузки измененных файлов конфигурации 1С из git
@@ -777,8 +776,8 @@ prepare_launch_connection() {
 # Аутентификация пользователя ИБ для ibcmd (-u/-P), источники как у ib_config_auth_suffix
 build_ibcmd_auth() {
     local u p
-    u="${AGENT_IB_USER:-${IB_USER:-${IBSRV_USER:-${WEB_TEST_USER:-}}}}"
-    p="${AGENT_IB_PASSWORD:-${IB_PASSWORD:-${IBSRV_PASSWORD:-${WEB_TEST_PASSWORD:-}}}}"
+    u="${IB_USER:-${IBSRV_USER:-${WEB_TEST_USER:-}}}"
+    p="${IB_PASSWORD:-${IBSRV_PASSWORD:-${WEB_TEST_PASSWORD:-}}}"
     IBCMD_AUTH=""
     if [[ -n "$u" ]]; then
         IBCMD_AUTH="-u \"$u\""
@@ -867,11 +866,11 @@ ibcmd_import_conf() {
     return $?
 }
 
-# /N и опционально /P для пакетного CONFIG в слоте (см. lib.sh agent-container).
+# /N и опционально /P для пакетного CONFIG в Linux-среде.
 ib_config_auth_suffix() {
     local u p
-    u="${AGENT_IB_USER:-${IB_USER:-${IBSRV_USER:-${WEB_TEST_USER:-}}}}"
-    p="${AGENT_IB_PASSWORD:-${IB_PASSWORD:-${IBSRV_PASSWORD:-${WEB_TEST_PASSWORD:-}}}}"
+    u="${IB_USER:-${IBSRV_USER:-${WEB_TEST_USER:-}}}"
+    p="${IB_PASSWORD:-${IBSRV_PASSWORD:-${WEB_TEST_PASSWORD:-}}}"
     IB_CONFIG_AUTH=""
     if [[ -n "$u" ]]; then
         IB_CONFIG_AUTH="/N${u}"
@@ -879,7 +878,7 @@ ib_config_auth_suffix() {
     fi
 }
 
-# Linux agent-slot: /F без литеральных кавычек в argv.
+# Linux: /F без литеральных кавычек в argv.
 normalize_ib_connection_linux() {
     if [[ "${PROJECT_OS}" != "linux" ]]; then
         return 0
@@ -2425,13 +2424,6 @@ if [[ -f ".env" ]]; then
     # shellcheck disable=SC1091
     source ".env"
 fi
-if [[ -f ".env.agent-container" ]]; then
-    log "INFO" "Загрузка настроек слота из .env.agent-container"
-    # shellcheck disable=SC1091
-    source ".env.agent-container"
-elif [[ -z "${PLATFORM_BUILD:-}" ]]; then
-    log "WARN" "Файл .env не найден, используются значения из .env.example"
-fi
 
 # Настройки по умолчанию (если не установлены в .env или переменных окружения)
 CONFIG_PATH="${CONFIG_PATH:-conf}"
@@ -3694,16 +3686,6 @@ update_db_label="нет"
 [[ "$UPDATE_DB" == "true" ]] && update_db_label="да"
 timing_summary "conf: ${file_count} файлов | расширения: ${ext_count} | UpdateDB: ${update_db_label}"
 
-# Слот agent-container: load от root оставляет conf/ и git index root-only.
-if [[ "${PROJECT_OS}" == "linux" && "${IB_CONNECTION:-}" == *"/srv/ib"* ]]; then
-    log "INFO" "Права user agent на /work и /srv/src.git/worktrees"
-    if chown -R agent:agent /work /srv/src.git/worktrees 2>/dev/null; then
-        :
-    else
-        chmod -R a+rwX /work /srv/src.git/worktrees 2>/dev/null \
-            || log "WARN" "не удалось выставить права для user agent"
-    fi
-fi
 
 # Журнал загрузок: явная запись на успешном пути (ветки с apache_start снимают
 # EXIT-trap через `trap - EXIT` — там cleanup не вызывается). Пишем до rm
