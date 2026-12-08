@@ -1284,6 +1284,43 @@ guard_ib_designer_session() {
     exit 23
 }
 
+# ── Защита 5: частичная загрузка прав ролей ───────────────────────────────
+# `Ext/Rights.xml` в частичном listFile молча меняет состав прав роли. Такой
+# импорт нельзя выполнять как обычный changed-file load: в git-диффе он часто
+# оказывается без контекста соседних ролей/объектов, а откат означает re-import
+# всей роли. Full-resync (-F) сюда не входит: он грузит конфигурацию целиком без
+# listFile и остаётся штатным осознанным сценарием.
+guard_forbidden_conf_paths() {
+    [[ "$FULL_RESYNC" == "true" ]] && return 0
+    [[ -f temp_changed_files.txt ]] || return 0
+    if flag_is_true "$IB_LOAD_ALLOW_RIGHTS_XML"; then
+        log "WARN" "IB_LOAD_ALLOW_RIGHTS_XML=1: guard Ext/Rights.xml отключён осознанно"
+        return 0
+    fi
+
+    local rel lower
+    local -a hits=()
+    while IFS= read -r rel; do
+        [[ -n "$rel" ]] || continue
+        lower="${rel,,}"
+        case "$lower" in
+            rights.xml|*/rights.xml)
+                [[ ${#hits[@]} -lt 20 ]] && hits+=("$rel")
+                ;;
+        esac
+    done < temp_changed_files.txt
+
+    [[ ${#hits[@]} -eq 0 ]] && return 0
+
+    LOAD_HISTORY_REASON="частичная загрузка Rights.xml запрещена"
+    log "ERROR" "В списке частичной загрузки найден файл прав роли (Ext/Rights.xml):"
+    for rel in "${hits[@]}"; do log "ERROR" "  • $rel"; done
+    log "ERROR" "Частичный import Rights.xml может молча изменить роли и права в ИБ."
+    log "ERROR" "Уберите Rights.xml из списка либо выполните осознанный full-resync (-F)."
+    log "ERROR" "Аварийный обход только с пониманием риска: IB_LOAD_ALLOW_RIGHTS_XML=1."
+    exit 27
+}
+
 # ── Защиты движка: ворктри, чужая грязь, параллельные загрузки ─────────────────
 # Вызываются перед началом загрузки (после --help и раннего выхода
 # «нет файлов к загрузке»). Проверка 3 — всегда WARN (ложные срабатывания).
@@ -1292,6 +1329,7 @@ run_load_guards() {
     guard_foreign_dirty_conf
     guard_load_already_running
     guard_ib_designer_session
+    guard_forbidden_conf_paths
 }
 
 # Запуск Python с fallback на py -3
@@ -2444,6 +2482,7 @@ COMMITTED_CHANGES_PRESENT=false
 IB_LOAD_STRICT="${IB_LOAD_STRICT:-false}"               # true — защиты 1/2 → жёсткий отказ вместо WARN
 IB_LOAD_FROM_WORKTREE="${IB_LOAD_FROM_WORKTREE:-false}" # true — осознанно грузим из ворктри (гасит защиту 1)
 IB_LOAD_DROP_DESIGNER_SESSIONS="${IB_LOAD_DROP_DESIGNER_SESSIONS:-false}" # true — снимать висячие сеансы «Конфигуратор» сами
+IB_LOAD_ALLOW_RIGHTS_XML="${IB_LOAD_ALLOW_RIGHTS_XML:-false}"       # true — аварийно разрешить partial Rights.xml
 
 # Парсинг аргументов командной строки
 while [[ $# -gt 0 ]]; do
@@ -2663,6 +2702,7 @@ while [[ $# -gt 0 ]]; do
             echo "  IB_LOAD_STRICT            true — защиты ворктри/чужой грязи conf/ → отказ (exit) вместо WARN"
             echo "  IB_LOAD_FROM_WORKTREE     true — осознанно разрешить загрузку из ворктри"
             echo "  IB_LOAD_DROP_DESIGNER_SESSIONS  true — то же, что --drop-designer-sessions"
+            echo "  IB_LOAD_ALLOW_RIGHTS_XML    true — аварийно разрешить partial Ext/Rights.xml"
             echo "  AUTO_CLOSE_CLIENT         true — автозакрытие тонкого клиента (только явно)"
             echo ""
             echo "Журнал загрузок: .tmp/load-history.jsonl (append-only JSONL — движок/флаги,"

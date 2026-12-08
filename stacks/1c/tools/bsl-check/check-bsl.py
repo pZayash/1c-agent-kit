@@ -18,11 +18,13 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
 
 
-# Корень репо — через git (junction tools/bsl-check ломает эвристику по
-# положению файла: resolve() → harness/stacks/1c/tools/bsl-check, parents[2]
-# попадает в stacks/1c, а не в корень потребителя). Fallback — маркеры от
-# каталога скрипта: .kit.json потребителя → родитель harness → .git.
-def _find_repo_root() -> Path:
+# Корень потребителя ищем не по глубине пути: после миграции kit на слои
+# скрипт живёт в harness/{core,stacks/<s>}/tools/… и parents[2] уже не корень
+# репо. Сначала используем корень текущего git checkout — это надёжно при
+# junction tools/bsl-check. Fallback — маркеры от каталога скрипта:
+# `.kit.json` потребителя → каталог `harness` (его родитель) → `.git`.
+def consumer_root(start: Path) -> Path:
+    """Корень репозитория-потребителя для контекста скрипта."""
     try:
         out = subprocess.check_output(
             ["git", "rev-parse", "--show-toplevel"],
@@ -33,7 +35,6 @@ def _find_repo_root() -> Path:
     except Exception:
         pass
 
-    start = Path(__file__).resolve().parent
     chain = (start, *start.parents)
     for candidate in chain:
         if (candidate / ".kit.json").is_file():
@@ -47,7 +48,7 @@ def _find_repo_root() -> Path:
     return start
 
 
-REPO_ROOT = _find_repo_root()
+REPO_ROOT = consumer_root(Path(__file__).resolve().parent)
 TOOL_DIR = Path(__file__).resolve().parent
 is_windows = platform.system() == "Windows"
 CONFIG_PATH = TOOL_DIR / "bsl-language-server.json"
