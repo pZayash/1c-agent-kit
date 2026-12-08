@@ -18,10 +18,36 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
 
 
-# tools/bsl-check → parents[2] = repo root.
-# harness/stacks/1c/tools/bsl-check → parents[2] = harness, root is parents[3].
-_p2 = Path(__file__).resolve().parents[2]
-REPO_ROOT = _p2.parent if _p2.name == "harness" else _p2
+# Корень репо — через git (junction tools/bsl-check ломает эвристику по
+# положению файла: resolve() → harness/stacks/1c/tools/bsl-check, parents[2]
+# попадает в stacks/1c, а не в корень потребителя). Fallback — маркеры от
+# каталога скрипта: .kit.json потребителя → родитель harness → .git.
+def _find_repo_root() -> Path:
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=Path.cwd(), text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+        if out:
+            return Path(out).resolve()
+    except Exception:
+        pass
+
+    start = Path(__file__).resolve().parent
+    chain = (start, *start.parents)
+    for candidate in chain:
+        if (candidate / ".kit.json").is_file():
+            return candidate
+    for candidate in chain:
+        if candidate.name == "harness":
+            return candidate.parent
+    for candidate in chain:
+        if (candidate / ".git").exists():
+            return candidate
+    return start
+
+
+REPO_ROOT = _find_repo_root()
 TOOL_DIR = Path(__file__).resolve().parent
 is_windows = platform.system() == "Windows"
 CONFIG_PATH = TOOL_DIR / "bsl-language-server.json"
