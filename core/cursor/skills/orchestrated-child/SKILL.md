@@ -16,7 +16,7 @@ argument-hint: "<задания/<id>-<slug>/programmer-task.md>"
 [agent-orchestration.md](../../../docs/ai/agent-orchestration.md).
 
 Если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/orchestrated-child-<s>/SKILL.md` — прочти все такие
+`.agents/skills/orchestrated-child-<s>/SKILL.md` — прочти все такие
 компаньоны до шага 1, в порядке `stacks:[]`.
 
 ## Стоп-зона (никогда без явной команды оркестратора)
@@ -57,8 +57,9 @@ argument-hint: "<задания/<id>-<slug>/programmer-task.md>"
 скопируй из **канонического** чекаута (его путь сказал оркестратор) то, без чего
 ты не можешь работать, и напиши об этом в отчёте:
 
-- `tools/sandbox/` — без него `check-changed.sh` **молча пропускает** тяжёлые
-  проверки (markdownlint, spec-lint, form-dialog-lint и др.);
+- Python/node и runtime-проверки стека — не файлы репозитория; ставятся через
+  `init-kit-deps` и stack-specific installer'ы. Без них `check-changed.sh`
+  может **молча пропустить** часть проверок;
 - `.env` — адреса/креды целевого runtime, режимы; нужен, если запускаешь
   что-то с базой/стендом;
 - `.mcp.json` — без него MCP-инструменты потребителя «недоступны».

@@ -22,7 +22,7 @@ allowed-tools:
 ## Запуск скрипта
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/role-info/scripts/role-info.py" -RightsPath <path> -OutFile <output.txt>
+python ".agents/skills/role-info/scripts/role-info.py" -RightsPath <path> -OutFile <output.txt>
 ```
 
 ### Параметры

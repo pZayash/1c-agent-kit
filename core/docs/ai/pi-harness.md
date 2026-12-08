@@ -8,25 +8,17 @@
 
 | Ресурс | Путь у потребителя | Откуда |
 | --- | --- | --- |
-| Навыки | `.agents/skills` | junction на `.cursor/skills` (`link-editor-roots`) |
-| Навыки (относительные ссылки из команд) | `.pi/skills` | junction на `.cursor/skills` (`link-pi-roots`) |
-| Prompt templates (`/имя`) | `.pi/prompts` | junction на `.cursor/commands` (`link-pi-roots`) |
-| Extensions | `.pi/extensions` | junction на `harness/pi/extensions` (`link-pi-roots`) |
+| Навыки | `.agents/skills` | canonical target kit-layout |
+| Навыки (относительные ссылки из команд) | `.pi/skills` | junction на `.agents/skills` |
+| Prompt templates (`/имя`) | `.pi/prompts` | junction на `.agents/prompts` |
+| Extensions | `.pi/extensions` | junction на `harness/pi/extensions` (kit-layout) |
 | Контекст | `AGENTS.md` | файл потребителя |
 | MCP | — | через `tools/mcp-call/mcp-call.sh` ([mcp-config.md](mcp-config.md)) |
 
-Линки ставит `bootstrap-kit` (шаг `link-pi-roots`), проверяет
+Линки ставит `bootstrap-kit` через `kit_layout.py apply`, проверяет
 `bash harness/scripts/kit-doctor.sh .` +
-`python harness/tools/kit-layout/kit_layout.py verify .`. Вручную:
-
-```bash
-DRY_RUN=1 bash harness/scripts/link-pi-roots.sh .
-bash harness/scripts/link-pi-roots.sh .
-```
-
-```powershell
-powershell -NoProfile -File harness/scripts/link-pi-roots.ps1 -ConsumerRoot .
-```
+`python harness/tools/kit-layout/kit_layout.py verify .`. Отдельный
+link-скрипт не используется.
 
 ## Почему так
 
@@ -34,7 +26,7 @@ powershell -NoProfile -File harness/scripts/link-pi-roots.ps1 -ConsumerRoot .
   cc-1c и overlay доступны без правок. pi допускает несовпадение `name` навыка
   и имени каталога (Agent Skills standard) — общий каталог kit подходит.
 - Prompt templates pi читает только из `.pi/prompts`, поэтому
-  `.cursor/commands` линкуется туда.
+  `.agents/prompts` линкуется туда.
 - `.pi/skills` нужен, чтобы относительные ссылки `../skills/<name>/SKILL.md`
   внутри команд разрешались: pi открывает файл по пути `.pi/prompts/<name>.md`,
   и `../skills` ведёт в `.pi/skills`. Дубли навыков pi схлопывает по
@@ -70,5 +62,5 @@ node harness/pi/scripts/patch-pi-acp-session-title.mjs
 - Project trust: pi спрашивает доверие проекта, где есть `.agents/skills` и
   `.pi`. Неинтерактивно — `pi -a` / `--approve`.
 - `enableSkillCommands` (default `true`) — навыки как `/skill:name`.
-- `.cursor/rules/*.mdc` pi не читает. Always-on правила kit (caveman,
+- `.agents/rules/*.mdc` pi не читает. Always-on правила kit (caveman,
   commit-hygiene) для pi переносите в `AGENTS.md` потребителя.

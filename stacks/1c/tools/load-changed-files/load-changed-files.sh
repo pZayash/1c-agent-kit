@@ -458,7 +458,7 @@ build_ibcmd_db_args() {
     if [[ -n "${IBSRV_PID_FILE:-}" ]]; then
         if ! p=$(ibcmd_remote_pid); then
             log "ERROR" "ibcmd (автономный сервер): нет PID в IBSRV_PID_FILE=${IBSRV_PID_FILE}"
-            log "ERROR" "Поднимите узел: python .cursor/skills/db-server/scripts/db-server.py -Action start"
+            log "ERROR" "Поднимите узел: python .agents/skills/db-server/scripts/db-server.py -Action start"
             return 1
         fi
         IBCMD_DB_ARGS="--pid=$p"
@@ -610,7 +610,7 @@ _ibsrv_stop_failed_block() {
     log "ERROR" "       MSYS_NO_PATHCONV=1 schtasks /Run /TN '\\ibsrv\\ibsrv-nodes-start'"
     log "ERROR" "     задача остановит узел по .stop и поставит .hold; затем повторите загрузку;"
     log "ERROR" "  2) из шелла «от имени администратора»:  taskkill /PID $pid /F"
-    log "ERROR" "  3) штатно: python .cursor/skills/db-server/scripts/db-server.py -Action status|stop|start"
+    log "ERROR" "  3) штатно: python .agents/skills/db-server/scripts/db-server.py -Action status|stop|start"
     log "ERROR" ""
     log "ERROR" "Метаданные базы в порядке — это не «битая база», а права на завершение процесса."
     log "ERROR" "pid-файл оставлен намеренно ($pid_file): по нему видно живой узел."
@@ -619,8 +619,7 @@ _ibsrv_stop_failed_block() {
 
 stop_ibsrv_node() {
     local pid="$1" sk="" c rc=0 i
-    for c in .cursor/skills/db-server/scripts/db-server.py \
-             .agents/skills/db-server/scripts/db-server.py; do
+    for c in .agents/skills/db-server/scripts/db-server.py; do
         [[ -f "$c" ]] && { sk="$c"; break; }
     done
     if [[ -n "$sk" ]]; then
@@ -670,12 +669,11 @@ release_ibsrv_hold() {
     _IBSRV_HOLD_PLACED=false
     if [[ "${_IBSRV_HOLD_KEEP:-false}" == "true" ]]; then
         log "INFO" "hold узла ibsrv оставлен: база за запущенным конфигуратором/клиентом ($(_ibsrv_hold_file_abs))"
-        log "INFO" "  снять после работы: python .cursor/skills/db-server/scripts/db-server.py -Action hold-release"
+        log "INFO" "  снять после работы: python .agents/skills/db-server/scripts/db-server.py -Action hold-release"
         return 0
     fi
     local sk="" c
-    for c in .cursor/skills/db-server/scripts/db-server.py \
-             .agents/skills/db-server/scripts/db-server.py; do
+    for c in .agents/skills/db-server/scripts/db-server.py; do
         [[ -f "$c" ]] && { sk="$c"; break; }
     done
     if [[ -z "$sk" ]]; then
@@ -737,7 +735,7 @@ free_file_base() {
                 return 1
             fi
             log "WARN" "MCP/веб на узле недоступны, пока он остановлен. Вернуть после работы:"
-            log "WARN" "  MSYS_NO_PATHCONV=1 python .cursor/skills/db-server/scripts/db-server.py -Action start"
+            log "WARN" "  MSYS_NO_PATHCONV=1 python .agents/skills/db-server/scripts/db-server.py -Action start"
             log "WARN" "  (hold движка снимается сам в конце прогона; если конфигуратор/клиент запущен —"
             log "WARN" "   после работы: -Action hold-release, иначе start из другого треда даст rc=4)"
         fi
@@ -1250,7 +1248,7 @@ guard_ib_designer_session() {
             LOAD_HISTORY_REASON="узел ibsrv не отвечает (маршрут --pid), проба сеансов недоступна"
             log "ERROR" "Защита: проба сеансов недоступна, а загрузка идёт через узел (--pid) — узел не отвечает."
             log "ERROR" "Загрузку не начинаю: без узла ibcmd упадёт на «Процесс с указанным идентификатором не найден»."
-            log "ERROR" "Поднимите узел: python .cursor/skills/db-server/scripts/db-server.py -Action start"
+            log "ERROR" "Поднимите узел: python .agents/skills/db-server/scripts/db-server.py -Action start"
             exit 24
         fi
         log "WARN" "Защита «висячий сеанс конфигуратора»: пробу снять не удалось (узел/ibcmd/креды) — загрузка идёт БЕЗ проверки висячего сеанса"

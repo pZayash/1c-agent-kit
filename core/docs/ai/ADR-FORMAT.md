@@ -103,7 +103,7 @@ ADR фиксирует архитектурное решение и причин
 `python tools/adr/check.py` — коды ADR001–012. FAIL: ADR005 (правка
 принятого, только `--diff`), ADR006 (битый `Supersedes`), ADR007
 (цикл/двойной/self-supersede); остальные WARN.
-Тулзы и коды: [tools/adr/README.md](../../../tools/adr/README.md).
+Тулзы и коды: [tools/adr/README.md](../../tools/adr/README.md).
 
 ## Копирайт
 

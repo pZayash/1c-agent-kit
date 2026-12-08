@@ -6,7 +6,7 @@ description: Continue a spec change by creating the next missing artifact (one p
 Continue a change — создать **один** следующий артефакт и остановиться.
 
 **Компаньоны**: если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/spec-continue-<s>/SKILL.md` — прочти все такие компаньоны
+`.agents/skills/spec-continue-<s>/SKILL.md` — прочти все такие компаньоны
 до шага 1, в порядке `stacks:[]`.
 
 Инструмент: `python harness/tools/kit-spec/kit_spec.py` (далее `kit_spec`).

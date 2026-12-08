@@ -30,11 +30,11 @@
 ## 3. Инструмент: spec-lint
 
 `tools/spec-lint/spec_lint.py` (инструмент потребителя; канон —
-`tools/spec-lint/README.md`). Запуск через sandbox:
+`tools/spec-lint/README.md`). Прямой запуск:
 
 ```bash
-bash tools/sandbox/run.sh python tools/spec-lint/spec_lint.py check [файлы]
-bash tools/sandbox/run.sh python tools/spec-lint/spec_lint.py render <capability>
+python tools/spec-lint/spec_lint.py check [файлы]
+python tools/spec-lint/spec_lint.py render <capability>
 ```
 
 - `check` — консистентность анкеров (оторванные REQUIREMENT, дрифт).
@@ -46,7 +46,7 @@ bash tools/sandbox/run.sh python tools/spec-lint/spec_lint.py render <capability
 **Бюджет `render` (агент):** один вызов за раз; early stdout ожидаем сразу
 (`discovery…`). Нет stdout ~90 с → диагностика, **не** второй параллельный
 render. Тишина ~3–5 мин → стоп, fallback: ручной stub из анкеров + пометка
-в summary. Нужен `rg` в sandbox (rebuild образа).
+в summary. `rg` должен быть доступен в shell.
 
 ## 4. Render при archive (ветка `code-as-spec: render`)
 
@@ -57,7 +57,7 @@ prose-источник — анкеры кода, не дельта. Финал�
 ```bash
 mkdir -p specs/<cap>
 cp specs/changes/<name>/specs/<cap>/spec.md specs/<cap>/spec.md   # seed
-bash tools/sandbox/run.sh python tools/spec-lint/spec_lint.py render <cap>
+python tools/spec-lint/spec_lint.py render <cap>
 ```
 
 Seed нужен, чтобы первый render сохранил `Purpose` и маркер. Остальные

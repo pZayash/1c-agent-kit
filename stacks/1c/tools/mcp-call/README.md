@@ -138,21 +138,21 @@ JSON-RPC, иначе оканчивается на `/mcp` → streamable.
 ## Подстановка `${VAR}` не выполняется
 
 `mcp-call.sh` читает `url` и `headers` из конфига **буквально**: `${VAR}` из
-`.env` он не раскрывает. Для IDE-клиентов (Cursor, VS Code, Claude Code)
-канон — [`.mcp.json`](../../.mcp.json) с плейсхолдерами, для CLI тот же сервер
-нужно продублировать literal-значениями в `.cursor/mcp.json` (файл локальный,
-в `.gitignore`).
+`.env` он не раскрывает. Канон — [`.mcp.json`](../../.mcp.json); для CLI
+`url` и `headers` должны быть literal-значениями. Если harness-клиент использует
+плейсхолдеры `${VAR}`, дай CLI отдельный literal-config через `--config` или
+обнови `.mcp.json` скриптом проекта. `.cursor/mcp.json` — legacy fallback.
 
 ## JWT и диагностика 401
 
 | Симптом | Что проверить |
 | --- | --- |
-| `HTTP 401` в stderr | В `.mcp.json` / `.cursor/mcp.json` у сервера есть `headers.Authorization` |
+| `HTTP 401` в stderr | В `.mcp.json` (или legacy `.cursor/mcp.json`) у сервера есть `headers.Authorization` |
 | Пустой ответ, код 3 | Тот же 401; не путать с недоступным Apache/публикацией |
 | Работает в Cursor, не из CLI | Cursor подставляет headers; CLI читает тот же файл — путь `--config` и cwd = корень репо |
 | `--url` без заголовков | Для JWT нужен конфиг или свой `curl` с `-H` |
 
-Проверка **всех** серверов из `.mcp.json` / `.cursor/mcp.json` (1С + qmd):
+Проверка **всех** серверов из `.mcp.json` (1С + qmd):
 
 ```bash
 python tools/mcp-call/test-connected-mcp.py
@@ -188,7 +188,7 @@ python tools/mcp-call/test-connected-mcp.py
 
 > Используй `bash tools/mcp-call/mcp-call.sh` для прямых вызовов MCP 1С. Список: `--list`.
 > Схема: `--schema <tool_name>`. Вызов: `<tool_name> '<json_args>'` или `@args.json`.
-> Конфиг: `.mcp.json`, иначе `.cursor/mcp.json`; сервер по умолчанию `dev_dt`;
+> Конфиг: `.mcp.json`, иначе legacy `.cursor/mcp.json`; сервер по умолчанию `dev_dt`;
 > JWT из `headers` конфига. При 401 — обновить Bearer. Кириллица: UTF-8.
 > Коды выхода: 0 успех, 1 ошибка инструмента (в т.ч. `success: false` в JSON-теле),
 > 2 JSON-RPC, 3 сеть, 4 аргументы. Legacy: `--no-fail-on-success-false`.

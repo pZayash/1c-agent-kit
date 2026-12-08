@@ -7,7 +7,7 @@
 яя_БазовыеПрава получила права на Enum.яя_ВидФранкировки/Enum.яя_КатегорияФранкировки.
 
 Usage:
-    bash tools/sandbox/run.sh python tools/rights-xml-lint/check.py <path> [...]
+    python tools/rights-xml-lint/check.py <path> [...]
 
 Exit: 0 OK, 1 есть проблемы, 2 usage error.
 """

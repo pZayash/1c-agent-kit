@@ -35,7 +35,7 @@ touched — включаем в коммит без вопроса (целико
 - `--skip 0|1|2|3` — пропустить указанный шаг (можно повторять: `--skip 0 --skip 2`).
 
 Если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/close-chat-<s>/SKILL.md` — прочти все такие
+`.agents/skills/close-chat-<s>/SKILL.md` — прочти все такие
 компаньоны до шага 1, в порядке `stacks:[]`.
 
 ## Подготовка
@@ -203,7 +203,7 @@ rtk git diff -- path/to/file | grep -oE '№%[A-Za-zА-Яа-я0-9-]*' | sort -u
 нетронутым.
 
 ```bash
-bash tools/sandbox/run.sh python tools/git-partial-stage.py "путь/к/файлу" --markers №%<session-id-1> №%<session-id-2>
+python tools/git-partial-stage.py "путь/к/файлу" --markers №%<session-id-1> №%<session-id-2>
 ```
 
 Если нужно принудительно добавить конкретные строки (например, правки без маркеров), можно
@@ -229,7 +229,7 @@ bash tools/sandbox/run.sh python tools/git-partial-stage.py "путь/к/фай�
    его пересматривать).
 4. Stage: целиком — `git add path`; смешанные — partial stage выше. **Не** `git add -A`,
    **не** `git add .`. Затем
-   [`/git-summarize-and-commit`](../../../.cursor/commands/git-summarize-and-commit.md)
+   [`/git-summarize-and-commit`](../../../.agents/prompts/git-summarize-and-commit.md)
    (при дроблении — отдельный вызов на группу; если index уже собран partial stage — не
    перезатирать `git add` целыми файлами).
 5. Не пушить (push — только по явному запросу, см. [CLAUDE.md](../../../CLAUDE.md)).
@@ -267,7 +267,7 @@ bash tools/sandbox/run.sh python tools/git-partial-stage.py "путь/к/фай�
 
 - [handoff](../handoff/SKILL.md) — оформить полезное вне скоупа сессии для следующего агента.
 - [spec-archive](../spec-archive/SKILL.md) — собственно архивация change.
-- [`/git-summarize-and-commit`](../../../.cursor/commands/git-summarize-and-commit.md) —
+- [`/git-summarize-and-commit`](../../../.agents/prompts/git-summarize-and-commit.md) —
   финальный коммит с семантическим сообщением.
 - [docs/ai/spec-workflow.md](../../../docs/ai/spec-workflow.md)
   — правило sync+archive.

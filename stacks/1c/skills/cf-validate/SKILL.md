@@ -24,6 +24,6 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/cf-validate/scripts/cf-validate.py" -ConfigPath "upload/cfempty"
-bash tools/sandbox/run.sh python ".cursor/skills/cf-validate/scripts/cf-validate.py" -ConfigPath "upload/cfempty/Configuration.xml"
+python ".agents/skills/cf-validate/scripts/cf-validate.py" -ConfigPath "upload/cfempty"
+python ".agents/skills/cf-validate/scripts/cf-validate.py" -ConfigPath "upload/cfempty/Configuration.xml"
 ```

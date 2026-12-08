@@ -28,7 +28,7 @@ allowed-tools:
 `-Path` — тот же путь, который отклонил `support-guard` (объект, форма, макет или каталог дампа).
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/support-edit/scripts/support-edit.py" -Path "Catalogs/Контрагенты.xml" -Set editable
+python ".agents/skills/support-edit/scripts/support-edit.py" -Path "Catalogs/Контрагенты.xml" -Set editable
 ```
 
 ## editable или off-support?

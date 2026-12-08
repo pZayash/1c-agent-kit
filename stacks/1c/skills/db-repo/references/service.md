@@ -3,7 +3,7 @@
 ## set-label — метка на версию
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command set-label -InfoBasePath "C:\Bases\MyDB" -Label "Релиз 1.2" -Version 120 -Comment "Передано в тест"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command set-label -InfoBasePath "C:\Bases\MyDB" -Label "Релиз 1.2" -Version 120 -Comment "Передано в тест"
 ```
 
 Без `-Version` метка ставится на последнюю версию. Несуществующая версия — ошибка.
@@ -11,7 +11,7 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 ## optimize — оптимизация хранения
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command optimize -InfoBasePath "C:\Bases\MyDB"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command optimize -InfoBasePath "C:\Bases\MyDB"
 ```
 
 Оптимизирует хранение данных в хранилище. Операция долгая.
@@ -19,7 +19,7 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 ## clear-cache — очистка кеша
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command clear-cache -InfoBasePath "C:\Bases\MyDB" -CacheScope local
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command clear-cache -InfoBasePath "C:\Bases\MyDB" -CacheScope local
 ```
 
 | `-CacheScope` | Что чистит |

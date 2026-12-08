@@ -18,7 +18,7 @@
 
 ## Когда появляется файл
 
-В [/explore](../../.cursor/skills/explore/SKILL.md) — лениво, все критерии
+В [/explore](../../.agents/skills/explore/SKILL.md) — лениво, все критерии
 из ADR-FORMAT.
 
 ## Именование и supersession

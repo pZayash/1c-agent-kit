@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 grep-ast "Процедура" \
 
 ## См. также
 
-- Навык быстрого поиска по `conf/` — `.cursor/skills/1c-configdump-fast-search`
+- Навык быстрого поиска по `conf/` — `.agents/skills/1c-configdump-fast-search`
   в потребителе
 - Гибридный поиск (BM25 + векторы): [qmd-search.md](../../../../core/docs/ai/qmd-search.md)
 - Массовый обход кода: `rlm-tools-bsl.md` в потребителе (если подключён)

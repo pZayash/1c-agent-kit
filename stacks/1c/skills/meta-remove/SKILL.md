@@ -32,7 +32,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/meta-remove/scripts/meta-remove.py" -ConfigDir "<путь>" -Object "Catalog.Товары"
+python ".agents/skills/meta-remove/scripts/meta-remove.py" -ConfigDir "<путь>" -Object "Catalog.Товары"
 ```
 
 ## Поддерживаемые типы

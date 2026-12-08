@@ -36,7 +36,7 @@ usage() {
 Опции:
   --list                      список инструментов (tools/list)
   --schema TOOL               inputSchema инструмента
-  --server KEY                ключ в .cursor/mcp.json / .mcp.json (по умолчанию: dev_dt)
+  --server KEY                ключ в .mcp.json (`.cursor/mcp.json` — legacy fallback) (по умолчанию: dev_dt)
   --url URL                   прямой URL (заголовки из mcp.json не читаются)
   --header "Name: value"      доп. HTTP-заголовок (можно несколько раз; с --url тоже)
   --bearer TOKEN              Authorization: Bearer TOKEN (удобно с --url)
@@ -103,10 +103,10 @@ warn_wsl_localhost_endpoint() {
 }
 
 default_config_path() {
-    if [[ -f ".cursor/mcp.json" ]]; then
-        printf '%s' ".cursor/mcp.json"
-    elif [[ -f ".mcp.json" ]]; then
+    if [[ -f ".mcp.json" ]]; then
         printf '%s' ".mcp.json"
+    elif [[ -f ".cursor/mcp.json" ]]; then
+        printf '%s' ".cursor/mcp.json"
     else
         printf '%s' ".mcp.json"
     fi

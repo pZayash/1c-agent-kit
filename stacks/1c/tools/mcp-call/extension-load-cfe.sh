@@ -55,7 +55,8 @@ export EXT_LOAD_ARGS_JSON="$ARGS_JSON"
 export EXT_LOAD_ACTIVE="$ACTIVE"
 export EXT_LOAD_SAFE_MODE="$SAFE_MODE"
 
-bash tools/sandbox/run.sh python - <<'PY'
+PY_EXE="$(command -v python || command -v python3)"
+"$PY_EXE" - <<'PY'
 import base64, json, os
 from pathlib import Path
 

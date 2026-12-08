@@ -49,7 +49,7 @@ class NamespaceGuardTest(unittest.TestCase):
                 'id': 'rules',
                 'kind': 'child-files',
                 'source': 'harness/cursor/rules',
-                'target': '.cursor/rules',
+                'target': '.agents/rules',
             }],
         }), encoding='utf-8')
 
@@ -83,17 +83,17 @@ class NamespaceGuardTest(unittest.TestCase):
         gi = self.tmp / '.gitignore'
         gi.write_text(
             '*.log\n'
-            '/.cursor/rules/a.mdc\n'
+            '/.agents/rules/a.mdc\n'
             '/.pi/skills/\n'
             'build/\n'
             '# >>> kit-managed: begin (bootstrap-kit) >>>\n'
-            '/.cursor/rules/a.mdc\n'
+            '/.agents/rules/a.mdc\n'
             '/.pi/skills\n'
             '/tools/cc-1c-skills-sync/kit-fallback.txt\n'
             '# <<< kit-managed: end <<<\n',
             encoding='utf-8')
         overlap = kl.check_gitignore_overlap(kl.Ctx(self.tmp, 'harness'))
-        self.assertEqual(overlap, ['.cursor/rules/a.mdc', '.pi/skills'])
+        self.assertEqual(overlap, ['.agents/rules/a.mdc', '.pi/skills'])
 
 
 class IsWithinTest(unittest.TestCase):
@@ -152,7 +152,7 @@ class SymlinkedRootTest(unittest.TestCase):
                 'id': 'rules',
                 'kind': 'child-files',
                 'source': 'harness/cursor/rules',
-                'target': '.cursor/rules',
+                'target': '.agents/rules',
             }],
         }), encoding='utf-8')
         return p
@@ -166,11 +166,11 @@ class SymlinkedRootTest(unittest.TestCase):
         build_consumer(real)
         alias = self.tmp / 'work'
         _symlink_or_skip(self, real, alias)
-        (real / '.cursor' / 'rules').mkdir(parents=True)
+        (real / '.agents' / 'rules').mkdir(parents=True)
         for name in ('a.mdc', 'b.mdc'):
             _symlink_or_skip(self,
                              alias / 'harness' / 'cursor' / 'rules' / name,
-                             real / '.cursor' / 'rules' / name)
+                             real / '.agents' / 'rules' / name)
         self.layout(real)
         self.assertEqual(kl.main(self.cmd('plan', real)), 0)
         # The alias spelling resolves to the same tree -> still local.
@@ -198,7 +198,7 @@ class LinkCommonShellTest(unittest.TestCase):
         # Regression: the scan's last glob entry is a regular consumer file.
         # `[[ -L "$p" ]] && printf` used to return 1, so the pipeline and the
         # foreign_out= assignment aborted bootstrap silently before ERROR.
-        skills = self.tmp / '.cursor' / 'skills'
+        skills = self.tmp / '.agents' / 'skills'
         source = self.tmp / 'harness' / 'skills'
         skills.mkdir(parents=True)
         source.mkdir(parents=True)
@@ -229,7 +229,7 @@ class LinkCommonShellTest(unittest.TestCase):
         (real / 'harness' / 'skills' / 'foo').mkdir(parents=True)
         alias = self.tmp / 'work'
         _symlink_or_skip(self, real, alias)
-        link = real / '.cursor' / 'skills' / 'foo'
+        link = real / '.agents' / 'skills' / 'foo'
         link.parent.mkdir(parents=True)
         _symlink_or_skip(self, alias / 'harness' / 'skills' / 'foo', link)
         r = self.check_foreign(real, link)
@@ -241,7 +241,7 @@ class LinkCommonShellTest(unittest.TestCase):
         (real / 'harness').mkdir(parents=True)
         outside = self.tmp / 'outside' / 'skills' / 'foo'
         outside.mkdir(parents=True)
-        link = real / '.cursor' / 'skills' / 'foo'
+        link = real / '.agents' / 'skills' / 'foo'
         link.parent.mkdir(parents=True)
         _symlink_or_skip(self, outside, link)
         r = self.check_foreign(real, link)
@@ -263,7 +263,7 @@ STACKED_LAYOUT = {
     'fallback_manifest': '.kit/fallback.txt',
     'resources': [
         {'id': 'core-skills', 'kind': 'child-dirs',
-         'source': 'harness/core/cursor/skills', 'target': '.cursor/skills',
+         'source': 'harness/core/cursor/skills', 'target': '.agents/skills',
          'local_manifest': '.kit/local-skills.txt'},
     ],
 }
@@ -328,7 +328,7 @@ class StackConfigTest(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def linked(self, name):
-        return kl.is_link(self.tmp / '.cursor' / 'skills' / name)
+        return kl.is_link(self.tmp / '.agents' / 'skills' / name)
 
     def test_stacks_1c_links_everything(self):
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
@@ -371,14 +371,14 @@ class StackConfigTest(unittest.TestCase):
         rc, _, err = self.call(*self.args('apply'))
         self.assertEqual(rc, 2)
         self.assertIn('unknown stack', err)
-        self.assertFalse((self.tmp / '.cursor' / 'skills').exists())
+        self.assertFalse((self.tmp / '.agents' / 'skills').exists())
 
     def test_broken_json_fails_without_mutations(self):
         write_kit_json(self.tmp, '{broken')
         rc, _, err = self.call(*self.args('apply'))
         self.assertEqual(rc, 2)
         self.assertIn('JSON', err)
-        self.assertFalse((self.tmp / '.cursor' / 'skills').exists())
+        self.assertFalse((self.tmp / '.agents' / 'skills').exists())
 
     def test_bad_types_fail_without_mutations(self):
         for cfg in ({'version': '1', 'stacks': []},
@@ -391,7 +391,7 @@ class StackConfigTest(unittest.TestCase):
             rc, _, err = self.call(*self.args('apply'))
             self.assertEqual(rc, 2, cfg)
             self.assertIn('ERROR', err)
-            self.assertFalse((self.tmp / '.cursor' / 'skills').exists(), cfg)
+            self.assertFalse((self.tmp / '.agents' / 'skills').exists(), cfg)
 
     def test_all_stacks_bypasses_filter(self):
         write_kit_json(self.tmp, {'version': 1, 'stacks': []})
@@ -426,7 +426,7 @@ class OrphanSweepTest(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def linked(self, name):
-        return kl.is_link(self.tmp / '.cursor' / 'skills' / name)
+        return kl.is_link(self.tmp / '.agents' / 'skills' / name)
 
     def test_stack_removed_sweeps_links_keeps_core(self):
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
@@ -451,7 +451,7 @@ class OrphanSweepTest(unittest.TestCase):
         # gone after git mv but the raw readlink string still points into
         # the kit -> orphan even without any .kit/ state.
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
-        dead = self.tmp / '.cursor' / 'skills' / 'gone-skill'
+        dead = self.tmp / '.agents' / 'skills' / 'gone-skill'
         dir_link(self, self.tmp / 'harness' / 'cursor' / 'skills' / 'gone-skill',
                  dead)
         rc, out, _ = self.call(*self.args('apply'))
@@ -464,7 +464,7 @@ class OrphanSweepTest(unittest.TestCase):
         (self.tmp / '.kit' / 'local-overlay.txt').write_text(
             'my-skill\n', encoding='utf-8')
         write_kit_json(self.tmp, {'version': 1, 'stacks': []})
-        mine = self.tmp / '.cursor' / 'skills' / 'my-skill'
+        mine = self.tmp / '.agents' / 'skills' / 'my-skill'
         dir_link(self, self.tmp / 'harness' / 'legacy' / 'my-skill', mine)
         rc, out, _ = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
@@ -477,7 +477,7 @@ class OrphanSweepTest(unittest.TestCase):
         (legacy / 'local-skills.txt').write_text('explore\n',
                                                 encoding='utf-8')
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
-        own = self.tmp / '.cursor' / 'skills' / 'explore'
+        own = self.tmp / '.agents' / 'skills' / 'explore'
         own.mkdir(parents=True)
         (own / 'SKILL.md').write_text('consumer override\n',
                                      encoding='utf-8')
@@ -493,7 +493,7 @@ class OrphanSweepTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, outside.parent, ignore_errors=True)
         outside.mkdir()
         write_kit_json(self.tmp, {'version': 1, 'stacks': []})
-        link = self.tmp / '.cursor' / 'skills' / 'ext-skill'
+        link = self.tmp / '.agents' / 'skills' / 'ext-skill'
         dir_link(self, outside, link)
         rc, out, _ = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
@@ -555,7 +555,7 @@ class OrphanSweepTest(unittest.TestCase):
 
     def test_verify_warns_about_orphans(self):
         write_kit_json(self.tmp, {'version': 1, 'stacks': []})
-        link = self.tmp / '.cursor' / 'skills' / 'stale'
+        link = self.tmp / '.agents' / 'skills' / 'stale'
         dir_link(self, self.tmp / 'harness' / 'stacks' / '1c' / 'cursor'
                  / 'skills' / 'bsl-check', link)
         rc, out, _ = self.call(*self.args('apply'))
@@ -611,7 +611,7 @@ class ConventionSynthTest(unittest.TestCase):
             rc = kl.main(list(argv))
         return rc, out.getvalue(), err.getvalue()
 
-    def linked(self, name, target='.cursor/skills'):
+    def linked(self, name, target='.agents/skills'):
         return kl.is_link(self.tmp / target / name)
 
     def test_fake_stack_zz_synthesizes_without_layout_edit(self):
@@ -688,17 +688,17 @@ class ConventionSynthTest(unittest.TestCase):
         rc, _, err = self.call(*self.args('plan'))
         self.assertEqual(rc, 2, err)
         self.assertIn('collision', err)
-        self.assertIn('.cursor/skills/bsl-check', err)
-        self.assertFalse((self.tmp / '.cursor' / 'skills').exists())
+        self.assertIn('.agents/skills/bsl-check', err)
+        self.assertFalse((self.tmp / '.agents' / 'skills').exists())
 
     def test_alias_prefix_collision_returns_2(self):
         self.write_layout([
             {'id': 'core-skills', 'kind': 'child-dirs',
              'source': 'harness/core/cursor/skills',
-             'target': '.cursor/skills'},
+             'target': '.agents/skills'},
             {'id': 'x-alias', 'kind': 'alias',
              'source': 'harness/stacks/1c/cursor/skills/bsl-check',
-             'target': '.cursor/skills/bsl-check'},
+             'target': '.agents/skills/bsl-check'},
         ])
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
         rc, _, err = self.call(*self.args('plan'))
@@ -710,7 +710,7 @@ class ConventionSynthTest(unittest.TestCase):
         self.write_layout([
             {'id': 'overlay-skills-1c', 'kind': 'child-dirs',
              'source': 'harness/stacks/1c/cursor/skills',
-             'target': '.cursor/skills', 'stacks': ['1c']},
+             'target': '.agents/skills', 'stacks': ['1c']},
         ])
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
         rc, _, err = self.call(*self.args('plan'))
@@ -747,7 +747,7 @@ class ConventionSynthTest(unittest.TestCase):
         write_kit_json(self.tmp, {'version': 1, 'stacks': ['1c']})
         rc, out, _ = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
-        self.assertFalse((self.tmp / '.cursor' / 'skills' / '.hidden')
+        self.assertFalse((self.tmp / '.agents' / 'skills' / '.hidden')
                          .exists())
 
 
@@ -784,6 +784,16 @@ class PrintConfigTest(unittest.TestCase):
         self.assertEqual(cfg['source_root'], 'src/')
         self.assertEqual(cfg['source_root_source'], 'file')
         self.assertTrue(cfg['sparse'])
+
+    def test_features_passthrough(self):
+        features = {'runner': 'vanessa-mcp', 'out_dir': 'features'}
+        write_kit_json(self.tmp, {'version': 1, 'stacks': [],
+                                  'features': features})
+        rc, out, _ = self.call(*self.args('--json'))
+        self.assertEqual(rc, 0)
+        cfg = json.loads(out)
+        self.assertEqual(cfg['features'], features)
+        self.assertNotIn('unknown key "features"', cfg['warnings'])
 
     def test_source_root_env_fallback(self):
         write_kit_json(self.tmp, {'version': 1, 'stacks': []})
@@ -834,13 +844,13 @@ class ResolveSourceTest(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def test_core_skill(self):
-        rc, out, _ = self.call('.cursor/skills/explore/SKILL.md')
+        rc, out, _ = self.call('.agents/skills/explore/SKILL.md')
         self.assertEqual(rc, 0)
         self.assertEqual(out.strip(),
                          'harness/core/cursor/skills/explore/SKILL.md')
 
     def test_stack_skill(self):
-        rc, out, _ = self.call('.cursor/skills/bsl-check')
+        rc, out, _ = self.call('.agents/skills/bsl-check')
         self.assertEqual(rc, 0)
         self.assertEqual(out.strip(),
                          'harness/stacks/1c/cursor/skills/bsl-check')
@@ -856,12 +866,12 @@ ALIAS_LAYOUT = {
     'fallback_manifest': '.kit/fallback.txt',
     'resources': [
         {'id': 'core-skills', 'kind': 'child-dirs',
-         'source': 'harness/core/cursor/skills', 'target': '.cursor/skills',
+         'source': 'harness/core/cursor/skills', 'target': '.agents/skills',
          'local_manifest': '.kit/local-skills.txt'},
         {'id': 'core-rules', 'kind': 'child-files',
-         'source': 'harness/core/cursor/rules', 'target': '.cursor/rules'},
-        {'id': 'agents-skills', 'kind': 'alias',
-         'source': '.cursor/skills', 'target': '.agents/skills'},
+         'source': 'harness/core/cursor/rules', 'target': '.agents/rules'},
+        {'id': 'cursor-skills-compat', 'kind': 'alias',
+         'source': '.agents/skills', 'target': '.cursor/skills'},
     ],
 }
 
@@ -915,15 +925,15 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
             f'{rel}\t{source_rel}\t{sha}\n', encoding='utf-8')
 
     def test_consumer_dir_at_alias_target_conflicts(self):
-        own = self.tmp / '.agents' / 'skills'
+        own = self.tmp / '.cursor' / 'skills'
         own.mkdir(parents=True)
         (own / 'dsh-skill.md').write_text('mine\n', encoding='utf-8')
-        # plan: alias source .cursor/skills does not exist yet (dry-run
+        # plan: alias source .agents/skills does not exist yet (dry-run
         # creates nothing), so the alias is skipped until apply creates it
         rc, out, _ = self.call(*self.args('plan'))
-        self.assertIn('SKIP agents-skills', out)
+        self.assertIn('SKIP cursor-skills-compat', out)
         # but with the alias source present plan surfaces the conflict too
-        (self.tmp / '.cursor' / 'skills').mkdir(parents=True)
+        (self.tmp / '.agents' / 'skills').mkdir(parents=True)
         rc, out, _ = self.call(*self.args('plan'))
         self.assertEqual(rc, 1, out)
         self.assertIn('CONFLICT', out)
@@ -933,10 +943,10 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertTrue((own / 'dsh-skill.md').is_file())
         self.assertFalse(kl.is_link(own))
         # other resources still applied despite the conflict
-        self.assertTrue(kl.is_link(self.tmp / '.cursor' / 'skills' / 'explore'))
+        self.assertTrue(kl.is_link(self.tmp / '.agents' / 'skills' / 'explore'))
 
     def test_consumer_dir_shadowing_kit_child_conflicts(self):
-        own = self.tmp / '.cursor' / 'skills' / 'explore'
+        own = self.tmp / '.agents' / 'skills' / 'explore'
         own.mkdir(parents=True)
         (own / 'SKILL.md').write_text('mine\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('apply'))
@@ -945,10 +955,10 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertEqual((own / 'SKILL.md').read_text(encoding='utf-8'),
                          'mine\n')
         self.assertFalse(kl.is_link(own))
-        self.assertTrue(kl.is_link(self.tmp / '.cursor' / 'skills' / 'handoff'))
+        self.assertTrue(kl.is_link(self.tmp / '.agents' / 'skills' / 'handoff'))
 
     def test_consumer_file_shadowing_kit_child_conflicts(self):
-        mine = self.tmp / '.cursor' / 'rules' / 'a.mdc'
+        mine = self.tmp / '.agents' / 'rules' / 'a.mdc'
         mine.parent.mkdir(parents=True)
         mine.write_text('mine differs\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('apply'))
@@ -958,7 +968,7 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertFalse(kl.is_link(mine))
 
     def test_consumer_file_shadowing_kit_dir_child_conflicts(self):
-        own = self.tmp / '.cursor' / 'skills' / 'explore'
+        own = self.tmp / '.agents' / 'skills' / 'explore'
         own.parent.mkdir(parents=True)
         own.write_text('mine\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('apply'))
@@ -969,8 +979,7 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
     def test_consumer_file_at_alias_target_conflicts(self):
         # .claude/skills-style: a consumer FILE where the alias wants a dir
         # link - previously crashed in hash_file(dir), must be CONFLICT.
-        (self.tmp / '.cursor' / 'skills').mkdir(parents=True)
-        mine = self.tmp / '.agents' / 'skills'
+        mine = self.tmp / '.cursor' / 'skills'
         mine.parent.mkdir(parents=True)
         mine.write_text('pointer\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('apply'))
@@ -980,17 +989,17 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertFalse(kl.is_link(mine))
 
     def test_verify_file_at_alias_target_reports_file(self):
-        mine = self.tmp / '.agents' / 'skills'
+        mine = self.tmp / '.cursor' / 'skills'
         mine.parent.mkdir(parents=True)
         mine.write_text('pointer\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('verify'))
         self.assertIn('CONFLICT consumer-owned file', out)
 
     def test_manifested_pristine_fallback_is_refreshed(self):
-        mine = self.tmp / '.cursor' / 'rules' / 'a.mdc'
+        mine = self.tmp / '.agents' / 'rules' / 'a.mdc'
         mine.parent.mkdir(parents=True)
         mine.write_text('stale copy\n', encoding='utf-8')
-        self._manifest('.cursor/rules/a.mdc',
+        self._manifest('.agents/rules/a.mdc',
                        'harness/core/cursor/rules/a.mdc',
                        kl.hash_file(mine))
         rc, out, _ = self.call(*self.args('apply'))
@@ -999,10 +1008,10 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertTrue(kl.is_link(mine))
 
     def test_manifested_edited_fallback_is_kept(self):
-        mine = self.tmp / '.cursor' / 'rules' / 'a.mdc'
+        mine = self.tmp / '.agents' / 'rules' / 'a.mdc'
         mine.parent.mkdir(parents=True)
         mine.write_text('edited\n', encoding='utf-8')
-        self._manifest('.cursor/rules/a.mdc',
+        self._manifest('.agents/rules/a.mdc',
                        'harness/core/cursor/rules/a.mdc', '0' * 64)
         rc, out, _ = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
@@ -1011,7 +1020,7 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertFalse(kl.is_link(mine))
 
     def test_verify_alias_conflict_reports_hint(self):
-        own = self.tmp / '.agents' / 'skills'
+        own = self.tmp / '.cursor' / 'skills'
         own.mkdir(parents=True)
         (own / 'dsh-skill.md').write_text('mine\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('verify'))
@@ -1020,7 +1029,7 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertIn('exclude_resources', out)
 
     def test_verify_dir_conflict_reports_hint(self):
-        own = self.tmp / '.cursor' / 'skills' / 'explore'
+        own = self.tmp / '.agents' / 'skills' / 'explore'
         own.mkdir(parents=True)
         (own / 'SKILL.md').write_text('mine\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('verify'))
@@ -1029,7 +1038,7 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertIn('exclude_resources', out)
 
     def test_verify_consumer_file_is_conflict_not_stale(self):
-        mine = self.tmp / '.cursor' / 'rules' / 'a.mdc'
+        mine = self.tmp / '.agents' / 'rules' / 'a.mdc'
         mine.parent.mkdir(parents=True)
         mine.write_text('mine differs\n', encoding='utf-8')
         rc, out, _ = self.call(*self.args('verify'))
@@ -1039,10 +1048,10 @@ class ConsumerOwnedConflictTest(unittest.TestCase):
         self.assertNotIn('stale copy-fallback', out)
 
     def test_verify_manifested_stale_fallback_still_warns(self):
-        mine = self.tmp / '.cursor' / 'rules' / 'a.mdc'
+        mine = self.tmp / '.agents' / 'rules' / 'a.mdc'
         mine.parent.mkdir(parents=True)
         mine.write_text('stale copy\n', encoding='utf-8')
-        self._manifest('.cursor/rules/a.mdc',
+        self._manifest('.agents/rules/a.mdc',
                        'harness/core/cursor/rules/a.mdc', '0' * 64)
         rc, out, _ = self.call(*self.args('verify'))
         self.assertIn('stale copy-fallback', out)
@@ -1076,11 +1085,11 @@ class ExcludeResourcesTest(unittest.TestCase):
 
     def test_exclude_alias_skips_it(self):
         write_kit_json(self.tmp, {'version': 1, 'stacks': [],
-                                  'exclude_resources': ['agents-skills']})
+                                  'exclude_resources': ['cursor-skills-compat']})
         rc, out, _ = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
-        self.assertTrue(kl.is_link(self.tmp / '.cursor' / 'skills' / 'explore'))
-        self.assertFalse((self.tmp / '.agents').exists())
+        self.assertTrue(kl.is_link(self.tmp / '.agents' / 'skills' / 'explore'))
+        self.assertFalse((self.tmp / '.cursor').exists())
         rc, out, _ = self.call(*self.args('verify'))
         self.assertEqual(rc, 0, out)
 
@@ -1089,7 +1098,7 @@ class ExcludeResourcesTest(unittest.TestCase):
         own.mkdir(parents=True)
         (own / 'dsh-skill.md').write_text('mine\n', encoding='utf-8')
         write_kit_json(self.tmp, {'version': 1, 'stacks': [],
-                                  'exclude_resources': ['agents-skills']})
+                                  'exclude_resources': ['cursor-skills-compat']})
         rc, out, _ = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
         self.assertNotIn('CONFLICT', out)
@@ -1103,7 +1112,7 @@ class ExcludeResourcesTest(unittest.TestCase):
         rc, out, err = self.call(*self.args('apply'))
         self.assertEqual(rc, 0, out)
         self.assertIn('not a layout resource', err)
-        self.assertTrue(kl.is_link(self.tmp / '.agents' / 'skills'))
+        self.assertTrue(kl.is_link(self.tmp / '.agents' / 'skills' / 'explore'))
 
     def test_exclude_bad_types_fail(self):
         for cfg in ({'version': 1, 'stacks': [], 'exclude_resources': 'x'},
@@ -1114,7 +1123,7 @@ class ExcludeResourcesTest(unittest.TestCase):
             rc, _, err = self.call(*self.args('apply'))
             self.assertEqual(rc, 2, cfg)
             self.assertIn('ERROR', err)
-            self.assertFalse((self.tmp / '.cursor').exists(), cfg)
+            self.assertFalse((self.tmp / '.agents').exists(), cfg)
 
 
 if __name__ == '__main__':

@@ -38,7 +38,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/erf-init/scripts/init.py" -Name "<Name>" [-Synonym "<Synonym>"] [-SrcDir "<SrcDir>"] [-FormatVersion "<версия>"] [-WithSKD]
+python ".agents/skills/erf-init/scripts/init.py" -Name "<Name>" [-Synonym "<Synonym>"] [-SrcDir "<SrcDir>"] [-FormatVersion "<версия>"] [-WithSKD]
 ```
 
 ## Дальнейшие шаги

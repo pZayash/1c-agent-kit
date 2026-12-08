@@ -21,7 +21,7 @@ argument-hint: "Фокус следующей сессии или путь к .m
 `review-request`/`review` нет.
 
 Если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/handoff-<s>/SKILL.md` — прочти все такие
+`.agents/skills/handoff-<s>/SKILL.md` — прочти все такие
 компаньоны до шага 1, в порядке `stacks:[]`.
 
 ## Когда вызывать
@@ -51,7 +51,7 @@ argument-hint: "Фокус следующей сессии или путь к .m
 Писать **нормальным русским**, не в стиле caveman — следующий агент должен однозначно понять контекст.
 
 Ссылки на файлы — [docs/ai/project-file-links.md](../../../docs/ai/project-file-links.md)
-(кратко: [.cursor/rules/project-file-links.mdc](../../rules/project-file-links.mdc);
+(кратко: [.agents/rules/project-file-links.mdc](../../rules/project-file-links.mdc);
 markdown `[text](path)` / `[text](path#Ln)` или code citation; без wikilinks —
 `harness/core/docs/ai/spec-workflow.md` и `kit_spec.py instructions`).
 
@@ -89,7 +89,7 @@ changes — указывай это явно (см. [git-workflow.md](../../../d
 
 ## Что подгрузить в следующей сессии
 
-- **Навыки**: перечислить релевантные из `.cursor/skills/` (например `spec-apply`, `explore`, стековые скиллы потребителя).
+- **Навыки**: перечислить релевантные из `.agents/skills/` (например `spec-apply`, `explore`, стековые скиллы потребителя).
 - **Документация**: `docs/ai/...` по теме задачи.
 - **Память**: `qmd query` / `qmd search` с `--path "memory/"` по ключевым терминам; при необходимости [memory.md](../../../memory.md).
 - **MCP** (если у потребителя есть MCP-доступ к данным вне исходников — целевой runtime, сервисы): [docs/ai/mcp-config.md](../../../docs/ai/mcp-config.md) — конфиг `.mcp.json`, CLI `tools/mcp-call/`.

@@ -19,30 +19,30 @@
 
 ## Установка
 
-Канон — kit: `harness/core/tools/docs-links/`. В проект линкуется
-`harness/scripts/link-kit-tools.sh` (Windows: `.ps1`). После линка доступно как
+Канон — kit: `harness/core/tools/docs-links/`. В проект раскладывается
+`kit_layout.py apply` при `bootstrap-kit`. После линка доступно как
 `tools/docs-links/check.py`.
 
 ## Запуск
 
 ```bash
 # Полный аудит: числа + первые находки каждого вида
-bash tools/sandbox/run.sh python tools/docs-links/check.py report
+python tools/docs-links/check.py report
 
 # Машиночитаемо (для автоматизаций)
-bash tools/sandbox/run.sh python tools/docs-links/check.py report --json
+python tools/docs-links/check.py report --json
 
 # Все находки без обрезки
-bash tools/sandbox/run.sh python tools/docs-links/check.py report --all
+python tools/docs-links/check.py report --all
 
 # Для хука/CI: только находки по изменённым файлам, exit 1 при ошибках
-bash tools/sandbox/run.sh python tools/docs-links/check.py check --strict --files docs/ai/x.md
+python tools/docs-links/check.py check --strict --files docs/ai/x.md
 
 # Оглавление памяти: memory/INDEX.md (по месяцам, H1 + теги)
-bash tools/sandbox/run.sh python tools/docs-links/check.py index
+python tools/docs-links/check.py index
 
 # Оглавление исследований: рекурсивно, по месяцам и тематическим папкам
-bash tools/sandbox/run.sh python tools/docs-links/check.py index \
+python tools/docs-links/check.py index \
   --path research --out research/INDEX.md
 ```
 
@@ -105,6 +105,6 @@ docs-links: <файл>[:<строка>]: <severity>: <сообщение>
 
 - Только локальные ссылки: `http(s)`, `mailto`, `tel` не проверяются.
 - Якоря — по GitHub-слагу заголовков (кириллица сохраняется).
-- Симлинки-навыки (`.cursor/skills/`) исключены: это kit, а не документация проекта.
+- Симлинки-навыки (`.agents/skills/`) исключены: это kit, а не документация проекта.
 - Генератор оглавлений — только для `memory/` (`index`); README каталогов пока руками.
 - Тесты: `python -m unittest discover -s harness/core/tools/docs-links -p "test_*.py"`.

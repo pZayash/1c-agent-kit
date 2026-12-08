@@ -155,8 +155,10 @@ kit_consumer_link_paths() {
     printf '%s\n' "$p"
   done
   # Динамический скан reparse-ссылок — новые kit-tools стеков подхватываются
-  # без правки этого списка (как для .cursor/*).
-  for d in "$root/.cursor/skills" "$root/.cursor/rules" "$root/.cursor/commands" "$root/tools"; do
+  # без правки этого списка. .cursor/* — legacy compatibility alias.
+  for d in "$root/.agents/skills" "$root/.agents/rules" "$root/.agents/prompts" \
+    "$root/.agents/subagents" "$root/.cursor/skills" "$root/.cursor/rules" \
+    "$root/.cursor/commands" "$root/.cursor/agents" "$root/tools"; do
     [[ -d "$d" ]] || continue
     for p in "$d"/*; do
       [[ -L "$p" ]] && printf '%s\n' "$p"
@@ -200,7 +202,7 @@ kit_print_config_json() {
 
 # Печатает effective-стеки через пробел ("*" = все). Коды:
 #   0 — ok (стеки в stdout, может быть пусто)
-#   3 — .kit.json нет (legacy-режим для link-*)
+#   3 — .kit.json нет (core-only дефолт)
 #   4 — .kit.json есть, но python не найден (явный отказ)
 #   1 — print-config упал (текст ошибки уже в stderr движка)
 kit_effective_stacks() {
@@ -226,175 +228,4 @@ c=json.loads(sys.argv[1])
 s=c.get("stacks")
 if s is None: s=c.get("effective_stacks") or []
 print("*" if s=="*" else " ".join(s))' "$cfg" | tr -d '\r'
-}
-
-# 0 — стек $2 выбран у потребителя $1 (или legacy-режим без .kit.json);
-# 1 — не выбран; 2 — конфиг не читается (fatal, ошибка уже в stderr).
-kit_stack_selected() {
-  local stacks rc
-  stacks="$(kit_effective_stacks "$1")"; rc=$?
-  case "$rc" in
-    0) ;;
-    3) return 0 ;;
-    *) return 2 ;;
-  esac
-  [[ "$stacks" == "*" || " $stacks " == *" $2 "* ]]
-}
-
-# Consumer-relative путь local-манифеста (.kit/local-<name>.txt приоритетно,
-# legacy tools/cc-1c-skills-sync/local-<name>.txt — при миграции).
-kit_local_manifest_rel() {
-  local root="$1" name="$2"
-  if [[ -f "$root/.kit/local-$name.txt" ]]; then
-    echo ".kit/local-$name.txt"
-  elif [[ -f "$root/tools/cc-1c-skills-sync/local-$name.txt" ]]; then
-    echo "tools/cc-1c-skills-sync/local-$name.txt"
-  else
-    echo ".kit/local-$name.txt"
-  fi
-}
-
-kit_load_manifest() {
-  # $1=file $2=nameref assoc array
-  local manifest_file="$1"
-  local -n _out="$2"
-  [[ -f "$manifest_file" ]] || return 0
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line%%#*}"
-    line="$(echo "$line" | xargs || true)"
-    [[ -n "$line" ]] || continue
-    _out["$line"]=1
-  done < "$manifest_file"
-}
-
-kit_ensure_link_slot() {
-  local link_path="$1"
-  if [[ -e "$link_path" || -L "$link_path" ]]; then
-    if [[ -L "$link_path" ]]; then
-      if [[ "${DRY_RUN:-0}" == "1" ]]; then
-        echo "rm -f \"$link_path\""
-      else
-        rm -f "$link_path"
-      fi
-    else
-      if [[ "${DRY_RUN:-0}" == "1" ]]; then
-        if [[ "${KIT_REPLACE_COPIES:-0}" == "1" ]]; then
-          echo "rm -rf \"$link_path\""
-        else
-          echo "WOULD SKIP consumer-owned: $link_path (KIT_REPLACE_COPIES=1 to overwrite)"
-        fi
-      elif [[ "${KIT_REPLACE_COPIES:-0}" == "1" ]]; then
-        rm -rf "$link_path"
-      else
-        echo "SKIP consumer-owned: $link_path (set KIT_REPLACE_COPIES=1 to overwrite)" >&2
-        return 1
-      fi
-    fi
-  fi
-}
-
-kit_ln_sfn() {
-  local target="$1"
-  local link_path="$2"
-  kit_ensure_link_slot "$link_path"
-  if [[ "${DRY_RUN:-0}" == "1" ]]; then
-    echo "ln -sfn \"$target\" \"$link_path\""
-  else
-    ln -sfn "$target" "$link_path"
-  fi
-  echo "LINK: $(basename "$link_path")"
-}
-
-# File fallback chain when a symlink is not available: hardlink (same volume,
-# no privilege), then copy. Linux symlinks rarely fail, but this keeps parity
-# with the Windows/engine path and documents the policy.
-kit_ln_file_fallback() {
-  local target="$1"
-  local link_path="$2"
-  if [[ "${DRY_RUN:-0}" == "1" ]]; then
-    echo "WOULD FILELINK: $link_path -> $target"
-    return 0
-  fi
-  if ln -f "$target" "$link_path" 2>/dev/null; then
-    echo "HARDLINK: $(basename "$link_path")"
-  else
-    cp -f "$target" "$link_path"
-    echo "COPY: $(basename "$link_path")"
-  fi
-}
-
-# Regenerate a kit-managed .gitignore block (one marker id per link script) so
-# kit links/fallbacks do not show up as untracked paths in the consumer repo.
-# $1=consumer root $2=id; remaining args = consumer-rel managed paths.
-kit_update_gitignore() {
-  local root="$1" id="$2"; shift 2
-  local gi="$root/.gitignore"
-  local begin="# >>> kit-managed: $id (bootstrap-kit) >>>"
-  local end="# <<< kit-managed: $id <<<"
-  [[ "${DRY_RUN:-0}" == "1" ]] && return 0
-  # Regenerate this block in place: hand-written lines after the kit block
-  # keep their position instead of being pulled above it (diff churn).
-  local -a before=() after=()
-  local inb=0 seen=0 line s
-  if [[ -f "$gi" ]]; then
-    while IFS= read -r line || [[ -n "$line" ]]; do
-      s="${line#"${line%%[![:space:]]*}"}"
-      s="${s%"${s##*[![:space:]]}"}"
-      if [[ "$s" == "$begin" ]]; then inb=1; seen=1; continue; fi
-      if [[ "$s" == "$end" ]]; then inb=0; continue; fi
-      [[ "$inb" == "1" ]] && continue
-      if [[ "$seen" == "1" ]]; then after+=("$line"); else before+=("$line"); fi
-    done < "$gi"
-  fi
-  {
-    local last=-1 i
-    for ((i=0; i<${#before[@]}; i++)); do
-      [[ "${before[i]}" =~ [^[:space:]] ]] && last=$i
-    done
-    for ((i=0; i<=last; i++)); do printf '%s\n' "${before[i]}"; done
-    if (( last >= 0 )); then printf '\n'; fi
-    printf '%s\n' "$begin"
-    printf '%s\n' "$@" | sed 's#\\#/#g' | sed 's#^#/#' | LC_ALL=C sort -u
-    echo "/.kit/fallback.txt"
-    echo "/.kit/lock"
-    echo "$end"
-    local a0=0 a1=$((${#after[@]}-1))
-    while (( a0 <= a1 )) && [[ ! "${after[a0]:-}" =~ [^[:space:]] ]]; do a0=$((a0+1)); done
-    while (( a1 >= a0 )) && [[ ! "${after[a1]:-}" =~ [^[:space:]] ]]; do a1=$((a1-1)); done
-    if (( a1 >= a0 )); then
-      printf '\n'
-      for ((i=a0; i<=a1; i++)); do printf '%s\n' "${after[i]}"; done
-    fi
-  } > "$gi"
-}
-
-# Tombstones (idea: teamai .removed) — prune stale kit-owned links.
-# Removes symlinks in $1 (link_root) that point into $2 (kit_source) but whose
-# basename no longer exists in kit_source (skill/tool removed or renamed upstream).
-# Only kit-owned symlinks are touched: local copies and foreign links stay.
-# $3 = nameref to assoc array of local names to skip (pass an empty one if none).
-kit_prune_stale_links() {
-  local link_root="$1"
-  local kit_source="$2"
-  local -n _kpl_local="$3"
-  [[ -d "$link_root" ]] || return 0
-  local entry name target
-  for entry in "$link_root"/*; do
-    [[ -L "$entry" ]] || continue
-    name="$(basename "$entry")"
-    [[ -n "${_kpl_local[$name]:-}" ]] && continue
-    target="$(readlink "$entry")" || continue
-    case "$target" in
-      "$kit_source"/*|"$kit_source") ;;
-      *) continue ;;
-    esac
-    if [[ ! -e "$kit_source/$name" ]]; then
-      if [[ "${DRY_RUN:-0}" == "1" ]]; then
-        echo "WOULD PRUNE: $name"
-      else
-        rm -f "$entry"
-        echo "PRUNE: $name"
-      fi
-    fi
-  done
 }

@@ -26,7 +26,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/web-stop/scripts/web-stop.py" <параметры>
+python ".agents/skills/web-stop/scripts/web-stop.py" <параметры>
 ```
 
 ### Параметры скрипта
@@ -45,8 +45,8 @@ bash tools/sandbox/run.sh python ".cursor/skills/web-stop/scripts/web-stop.py" <
 
 ```bash
 # Остановить Apache
-bash tools/sandbox/run.sh python ".cursor/skills/web-stop/scripts/web-stop.py"
+python ".agents/skills/web-stop/scripts/web-stop.py"
 
 # С указанием пути
-bash tools/sandbox/run.sh python ".cursor/skills/web-stop/scripts/web-stop.py" -ApachePath "C:\tools\apache24"
+python ".agents/skills/web-stop/scripts/web-stop.py" -ApachePath "C:\tools\apache24"
 ```

@@ -24,6 +24,6 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/subsystem-validate/scripts/subsystem-validate.py" -SubsystemPath "Subsystems/Продажи"
-bash tools/sandbox/run.sh python ".cursor/skills/subsystem-validate/scripts/subsystem-validate.py" -SubsystemPath "Subsystems/Продажи.xml"
+python ".agents/skills/subsystem-validate/scripts/subsystem-validate.py" -SubsystemPath "Subsystems/Продажи"
+python ".agents/skills/subsystem-validate/scripts/subsystem-validate.py" -SubsystemPath "Subsystems/Продажи.xml"
 ```

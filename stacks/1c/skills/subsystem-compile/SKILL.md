@@ -24,7 +24,7 @@ allowed-tools:
 | `NoValidate` | Пропустить авто-валидацию |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/subsystem-compile/scripts/subsystem-compile.py" -Value '<json>' -OutputDir '<ConfigDir>'
+python ".agents/skills/subsystem-compile/scripts/subsystem-compile.py" -Value '<json>' -OutputDir '<ConfigDir>'
 ```
 
 ## JSON-определение

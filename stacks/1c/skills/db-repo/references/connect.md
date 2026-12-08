@@ -3,7 +3,7 @@
 ## connect — подключить
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command connect -InfoBasePath "C:\Bases\MyDB" -RepositoryPath "\\srv01\repo\MyApp" -RepositoryUser "Ivanov" -RepositoryPassword "…"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command connect -InfoBasePath "C:\Bases\MyDB" -RepositoryPath "\\srv01\repo\MyApp" -RepositoryUser "Ivanov" -RepositoryPassword "…"
 ```
 
 | Параметр | Описание |
@@ -23,7 +23,7 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 ## disconnect — отключить
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command disconnect -InfoBasePath "C:\Bases\MyDB"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command disconnect -InfoBasePath "C:\Bases\MyDB"
 ```
 
 **Спроси подтверждение у пользователя.** Отключение снимает связь и на стороне самого хранилища:

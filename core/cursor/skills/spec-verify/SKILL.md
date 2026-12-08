@@ -6,7 +6,7 @@ description: Verify that a change implementation matches its spec artifacts (com
 Verify implementation against change artifacts — advisory-отчёт до archive.
 
 **Компаньоны**: если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/spec-verify-<s>/SKILL.md` — прочти все такие компаньоны
+`.agents/skills/spec-verify-<s>/SKILL.md` — прочти все такие компаньоны
 до шага 1, в порядке `stacks:[]`.
 
 Инструмент: `python harness/tools/kit-spec/kit_spec.py` (далее `kit_spec`).
@@ -31,7 +31,7 @@ if vague — prompt via `kit_spec list --json`.
 
    Read `proposal.md`, `design.md`, `tasks.md`, `implementation-notes.md`
    (если есть), все `specs/<cap>/spec.md` дельты. Корень исходников —
-   `source_root` из `.kit.json` (фолбэк: `conf/`).
+   `source_root` из `.kit.json`; если ключа нет, правило корня даёт stack-specific компаньон.
 
 3. **Report skeleton** — 3 измерения, каждый issue с severity:
 

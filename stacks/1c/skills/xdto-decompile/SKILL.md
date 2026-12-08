@@ -21,7 +21,7 @@ allowed-tools:
 | `OutFile` | нет | Записать схему в файл (UTF-8 с BOM). Без него — вывод в stdout |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/xdto-decompile/scripts/xdto-decompile.py" -PackagePath "<путь>"
+python ".agents/skills/xdto-decompile/scripts/xdto-decompile.py" -PackagePath "<путь>"
 ```
 
 Примеры:

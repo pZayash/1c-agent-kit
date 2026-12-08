@@ -44,7 +44,7 @@
 | [specs/mxl-dsl-spec.md](specs/mxl-dsl-spec.md) | MXL JSON DSL |
 | [specs/role-dsl-spec.md](specs/role-dsl-spec.md) | Role JSON DSL |
 
-Скиллы `*-compile` — в `.cursor/skills/` потребителя.
+Скиллы `*-compile` — в `.agents/skills/` потребителя.
 
 web/build/autotest:
 

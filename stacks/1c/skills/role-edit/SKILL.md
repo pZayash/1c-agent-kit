@@ -25,7 +25,7 @@ allowed-tools:
 | `NoValidate` | Не запускать `role-validate` после правки |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/role-edit/scripts/role-edit.py" -RolePath "<роль>" -Operation <op> -Value "<значение>"
+python ".agents/skills/role-edit/scripts/role-edit.py" -RolePath "<роль>" -Operation <op> -Value "<значение>"
 ```
 
 Операции применяются в том порядке, в котором перечислены.

@@ -16,7 +16,7 @@ python tools/cc-1c-skills-sync/sync.py --dry-run
 ```
 
 После sync: commit kit → push → bump gitlink `harness/` у потребителей →
-`scripts/bootstrap-kit` (engine) или legacy `link-cc-1c-skills` у потребителя.
+`scripts/bootstrap-kit` (kit-layout engine) у потребителя.
 
 ## Политика
 
@@ -25,8 +25,8 @@ python tools/cc-1c-skills-sync/sync.py --dry-run
 | Target | `stacks/1c/skills/` (в git kit) |
 | Исключены | `db-load-*`, `db-update`, `db-dump-dt`, `web-test` (срез 1) |
 | meta-* | После sync — `apply-meta-xml-patches.py` (overlay в `overlays/`) |
-| Sandbox в SKILL.md | `bash tools/sandbox/run.sh python` (потребительский sandbox) |
-| Потребитель | junction `.cursor/skills/<name>` → `harness/stacks/1c/skills/<name>` |
+| Python в SKILL.md | прямой `python`; sandbox reserve/legacy |
+| Потребитель | junction `.agents/skills/<name>` → `harness/stacks/1c/skills/<name>`; `.cursor/skills` — compatibility |
 
 ## meta-* overlay
 
@@ -36,6 +36,7 @@ python tools/cc-1c-skills-sync/sync.py --dry-run
 
 ## Initial vendor (миграция)
 
-Из пилота-потребителя: `tools/cc-1c-skills-sync/vendor-to-kit.py` (один раз).
+Initial vendor выполнен один раз при миграции в kit; one-shot scripts у
+потребителя удалены. Текущий periodic sync — только `sync.py` + overlays.
 
 Манифест: `last-sync.json`.

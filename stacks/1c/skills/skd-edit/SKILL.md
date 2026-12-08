@@ -25,7 +25,7 @@ allowed-tools:
 | `NoSelection` | (опц.) Не добавлять поле в selection варианта |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/skd-edit/scripts/skd-edit.py" -TemplatePath "<path>" -Operation <op> -Value "<value>"
+python ".agents/skills/skd-edit/scripts/skd-edit.py" -TemplatePath "<path>" -Operation <op> -Value "<value>"
 ```
 
 ## Пакетный режим (batch)

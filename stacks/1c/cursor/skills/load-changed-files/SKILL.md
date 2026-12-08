@@ -306,7 +306,7 @@ SUCCESS, итог по времени); `--verbose` или `-H`/`-C` — пре�
   `IBSRV_NAME` заданы и имя есть в строке) конвертируется в `/F"<IBSRV_DB_PATH>"`;
   узел останавливается (`db-server.py -Action stop`, фолбэк taskkill), зависшие
   `ibcmd` на этой базе добиваются. Узел **не** поднимается обратно — вернуть
-  руками: `python .cursor/skills/db-server/scripts/db-server.py -Action start`.
+  руками: `python .agents/skills/db-server/scripts/db-server.py -Action start`.
   При `-H` + `LOAD_ENGINE=ibcmd` + `/S` на локальный узел движок заранее
   заменяется на `designer` по `/F` — грузим конфигуратором, живой узел не нужен.
 - **`-C`**: `/S` остаётся `/S` (тонкий клиент через узел работает); `/F` —

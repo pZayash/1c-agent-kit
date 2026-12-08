@@ -34,7 +34,7 @@ powershell -NoProfile -File harness/scripts/init-kit-deps.ps1 -ConsumerRoot . -I
 
 | Команда | Почему |
 | --- | --- |
-| `openspec init` | openspec CLI не нужен и опасен: init пишет vendor-скиллы/команды сквозь junction-алиасы (`.claude`, `.pi`, `.agents` → `.cursor`). Scaffold — `kit_spec.py init`. |
+| `openspec init` | openspec CLI не нужен и опасен: init пишет vendor-скиллы/команды сквозь editor alias в каноническое `.agents` дерево. Scaffold — `kit_spec.py init`. |
 | `rtk init` | Пишет инструкции в `CLAUDE.md`. У нас канон уже в AGENTS / `rtk-token-optimized-cmd.md`. |
 | `rtk init -g` | Хук Claude Code. Cursor-агент и так ставит префикс `rtk`. Не часть kit. |
 
@@ -50,7 +50,7 @@ powershell -NoProfile -File harness/scripts/init-kit-deps.ps1 -ConsumerRoot . -I
 | git | worktree, submodule | вручную |
 | Node.js 20 (min 18) | markdownlint | Win: `winget install OpenJS.NodeJS.LTS` |
 | python | kit-инструменты (kit-layout, kit-spec, kit-agent), sandbox | Win: `winget install Python.Python.3.12` |
-| rtk | префикс `git`/`docker` у агента | https://github.com/rtk-ai/rtk — оператор ставит сам |
+| rtk | префикс `git`/`docker` у агента | [rtk-ai/rtk](https://github.com/rtk-ai/rtk) — оператор ставит сам |
 | rg | фильтры rtk + поиск агента | Win: `winget install BurntSushi.ripgrep.MSVC` |
 
 После winget — **новое** окно терминала (PATH).
@@ -99,8 +99,6 @@ kit заменяет только пути из `.kit/fallback.txt`. Разре�
    `.claude/skills`) без вилки `layout.json`.
 3. Отдельного ребёнка внутри ресурса — имя в `.kit/local-*.txt`.
 
-Legacy link-скрипты (`LEGACY_LINKS=1`) — `SKIP consumer-owned`,
-перезапись только по явному `-ReplaceCopies` / `KIT_REPLACE_COPIES=1`.
 Подробности: `harness/README.md`, секции «`.kit.json`» и «Consumer-owned
 пути — CONFLICT».
 

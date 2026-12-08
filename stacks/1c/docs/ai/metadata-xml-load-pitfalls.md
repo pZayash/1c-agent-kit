@@ -288,7 +288,7 @@ meta-compile / meta-edit
 | ТЧ без `LineNumberLength` | `add-ts` копирует шаблон с эталона |
 | False confidence | Warnings: счётчик d5p1 / `Number(D)` |
 
-Патчить: скрипт `meta-edit` в `.cursor/skills/` потребителя (upstream cc-1c-skills
+Патчить: скрипт `meta-edit` в `.agents/skills/` потребителя (upstream cc-1c-skills
 + локальные правки потребителя при необходимости).
 
 Линт: `metadata-xml-lint` в `tools/` потребителя (если есть).
@@ -346,7 +346,7 @@ XML метаданных и форм 1С — **UTF-8 BOM + CRLF**, без хво
 **Рецепт точечной правки большого XML/формы:**
 
 1. эталон: `git checkout HEAD -- <file>`;
-2. вставка/удаление **байтово** python из [sandbox](../../../../core/docs/ai/sandbox.md), сохраняя BOM/`\r\n`:
+2. вставка/удаление **байтово** прямым `python`, сохраняя BOM/`\r\n`:
    `open(p,"rb")` → отделить `\xef\xbb\xbf` → `splitlines(keepends=True)` →
    правка по номерам строк / `replace(marker, marker+ins)` со строками
    `...\r\n` → `open(p,"wb")`;

@@ -39,7 +39,7 @@ allowed-tools:
 не будет.
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/cf-init/scripts/cf-init.py" -Name "МояКонфигурация"
+python ".agents/skills/cf-init/scripts/cf-init.py" -Name "МояКонфигурация"
 ```
 
 ## Примеры

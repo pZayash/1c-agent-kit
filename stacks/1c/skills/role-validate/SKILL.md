@@ -23,7 +23,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/role-validate/scripts/role-validate.py" -RightsPath "Roles/МояРоль"
+python ".agents/skills/role-validate/scripts/role-validate.py" -RightsPath "Roles/МояРоль"
 ```
 
 ## Что считается ошибкой

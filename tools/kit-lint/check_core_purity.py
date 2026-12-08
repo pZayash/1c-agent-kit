@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Purity-lint core-слоя kit: harness/core/cursor/{skills,rules} MUST NOT
 содержать стеко-специфичных ссылок. Generic-указатель компаньона
-(`.cursor/skills/<name>-<s>/SKILL.md`) и литерал `1c-agent-kit` (имя
+(`.agents/skills/<name>-<s>/SKILL.md`) и литерал `1c-agent-kit` (имя
 репозитория) — whitelist, вырезаются перед матчем.
 
 Паттерны: conf/ | cfe.xml | \bИБ\b | \bBSL\b | метадан | .bsl |
@@ -23,10 +23,10 @@ PATTERNS = re.compile(
     r"|\b(?i:1[cс])\b|^####\s+stack\s*:", re.IGNORECASE)
 # Whitelist, вырезается из строки ДО матча:
 #  - литерал имени репозитория;
-#  - generic-указатель компаньона .cursor/skills/<name>-<s>/SKILL.md.
+#  - generic-указатель компаньона .agents/skills/<name>-<s>/SKILL.md.
 WHITELIST = [
     re.compile(r"1c-agent-kit"),
-    re.compile(r"\.cursor/skills/[^\s/]+-<s>"),
+    re.compile(r"\.agents/skills/[^\s/]+-<s>"),
 ]
 
 SCAN_DIRS = ("core/cursor/skills", "core/cursor/rules")

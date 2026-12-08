@@ -27,7 +27,7 @@ allowed-tools:
 | `NoValidate` | нет | Не запускать `xdto-validate` после правки |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/xdto-edit/scripts/xdto-edit.py" -PackagePath "<путь>" -Operation <op> -Target "<адрес>" -Value "<значение>"
+python ".agents/skills/xdto-edit/scripts/xdto-edit.py" -PackagePath "<путь>" -Operation <op> -Target "<адрес>" -Value "<значение>"
 ```
 
 ## Операции

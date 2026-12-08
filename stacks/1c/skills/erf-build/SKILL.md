@@ -43,7 +43,7 @@ allowed-tools:
 Используй общий скрипт из epf-build:
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py" <параметры>
+python ".agents/skills/epf-build/scripts/epf-build.py" <параметры>
 ```
 
 ### Параметры скрипта
@@ -82,8 +82,8 @@ bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py"
 
 ```bash
 # Сборка отчёта (файловая база)
-bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py" -InfoBasePath "C:\Bases\MyDB" -SourceFile "src/МойОтчёт.xml" -OutputFile "build/МойОтчёт.erf"
+python ".agents/skills/epf-build/scripts/epf-build.py" -InfoBasePath "C:\Bases\MyDB" -SourceFile "src/МойОтчёт.xml" -OutputFile "build/МойОтчёт.erf"
 
 # Серверная база
-bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py" -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -SourceFile "src/МойОтчёт.xml" -OutputFile "build/МойОтчёт.erf"
+python ".agents/skills/epf-build/scripts/epf-build.py" -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -SourceFile "src/МойОтчёт.xml" -OutputFile "build/МойОтчёт.erf"
 ```

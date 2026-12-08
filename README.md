@@ -16,11 +16,11 @@ Kit разделён на стеко-нейтральное ядро и стек
 
 | Слой | Путь | Содержимое | Куда монтируется |
 | --- | --- | --- | --- |
-| core | `core/cursor/{skills,rules,commands}` | стеко-нейтральные навыки, правила, команды | `.cursor/*` |
+| core | `core/cursor/{skills,rules,commands}` | стеко-нейтральные навыки, правила, команды | `.agents/{skills,rules,prompts}` |
 | core | `core/docs/ai` | общие каноны агентов | через заглушки `docs/ai/` потребителя |
 | core | `core/tools` | `sandbox`, `docs-links`, `git-partial-stage.py` | `tools/` |
-| stacks/1c | `stacks/1c/skills` | вендорные cc-1c skills | `.cursor/skills` |
-| stacks/1c | `stacks/1c/cursor/{skills,rules,commands}` | 1С-скиллы + компаньоны `<name>-1c` к core-пайплайнам | `.cursor/*` |
+| stacks/1c | `stacks/1c/skills` | вендорные cc-1c skills | `.agents/skills` |
+| stacks/1c | `stacks/1c/cursor/{skills,rules,commands}` | 1С-скиллы + компаньоны `<name>-1c` к core-пайплайнам | `.agents/{skills,rules,prompts}` |
 | stacks/1c | `stacks/1c/docs/ai` | 1С-каноны (запросы, СКД, метаданные) | через заглушки `docs/ai/` |
 | stacks/1c | `stacks/1c/tools` | `bsl-check`, `load-changed-files`, `mcp-call`, `answer42`, `rights-xml-lint` | `tools/` |
 | stacks/py | `stacks/py/docs/ai` | Python-каноны (LDD-binding и др.) | через заглушки `docs/ai/` |
@@ -55,6 +55,9 @@ host-deps (список id на check-функции `init-kit-deps`).
   каталогом алиаса (`.agents/skills`, `.claude/skills`) — без exclusion
   engine упрётся в `CONFLICT`. Старые kit-ссылки исключённого ресурса
   свипятся как orphans, как при снятии стека. Неизвестный id — WARN.
+- `features` — object feature-настроек потребителя (например runner тестов);
+  engine валидирует тип и прозрачно отдаёт в `print-config`, сам ключи не
+  интерпретирует.
 - `options` — reserved.
 - `KIT_LEGACY=1` — force-override `stacks: ["*"]` (env > файл) + WARN;
   для окружений без `.kit.json` до миграции.
@@ -75,9 +78,11 @@ sha256, gitignored) и lock `.kit/lock`. Локальные манифесты
 ## Миграция на слои (ec5ff15)
 
 `ec5ff15` разложил kit на `core/` + `stacks/<id>/` и удалил
-`scripts/verify-kit-links.{sh,ps1}`. **У потребителя** смонтированные пути
-(`tools/*`, `.cursor/*`, `docs/ai/*`, `.pi/*`) не меняются — двигается только
-**источник внутри kit** (`harness/…`). Таблицы «было → замена»:
+`scripts/verify-kit-links.{sh,ps1}` — тогда у потребителя менялся только
+**источник внутри kit** (`harness/…`). Текущая harness-neutral миграция
+меняет и consumer target: канон `.agents/{skills,rules,prompts,subagents}`;
+`.cursor/*` — только compatibility alias (у этого класса потребителей его
+выключают через `exclude_resources`). Таблицы «было → замена»:
 
 ### Пути внутри kit
 
@@ -159,9 +164,9 @@ skill-frontmatter,cc-1c-skills-sync}` — **kit-internal, остались на 
 
 | Каталог `stacks/<s>/` | Ресурс | kind → target |
 | --- | --- | --- |
-| `cursor/skills` | `auto:overlay-skills-<s>` | child-dirs → `.cursor/skills` |
-| `cursor/rules` | `auto:overlay-rules-<s>` | child-files → `.cursor/rules` |
-| `cursor/commands` | `auto:overlay-commands-<s>` | child-files → `.cursor/commands` |
+| `cursor/skills` | `auto:overlay-skills-<s>` | child-dirs → `.agents/skills` |
+| `cursor/rules` | `auto:overlay-rules-<s>` | child-files → `.agents/rules` |
+| `cursor/commands` | `auto:overlay-commands-<s>` | child-files → `.agents/prompts` |
 | `tools` | `auto:kit-tools-<s>` | child-dirs → `tools` |
 
 Прочие каталоги (`skills/` vendor-набор, `docs/ai`) — своими механизмами
@@ -175,7 +180,7 @@ skill-frontmatter,cc-1c-skills-sync}` — **kit-internal, остались на 
 **Компаньоны скиллов.** Стеко-вариативные шаги core-пайплайна живут в
 `stacks/<s>/cursor/skills/<name>-<s>/`; core-скилл держит единый
 generic-указатель до шага 1: «Если для стека `<s>` из `.kit.json
-stacks[]` существует `.cursor/skills/<имя-этого-скилла>-<s>/SKILL.md` —
+stacks[]` существует `.agents/skills/<имя-этого-скилла>-<s>/SKILL.md` —
 прочти все такие компаньоны до шага 1, в порядке `stacks:[]`»
 (подстановка: `handoff` → `handoff-<s>`; multi-stack — читать **все**
 существующие компаньоны в порядке `stacks:[]`). Description компаньона:
@@ -248,21 +253,21 @@ bash harness/scripts/kit-doctor.sh .
 python harness/tools/kit-layout/kit_layout.py plan .
 # план по ВСЕМ стекам (игнорировать фильтр)
 python harness/tools/kit-layout/kit_layout.py plan . --all-stacks
-# раскладка через движок в bootstrap (дефолт; LEGACY_LINKS=1 — link-скрипты)
-LAYOUT_ENGINE=1 bash harness/scripts/bootstrap-kit.sh .
+# раскладка через движок в bootstrap
+bash harness/scripts/bootstrap-kit.sh .
 # проверка (все ресурсы)
 python harness/tools/kit-layout/kit_layout.py verify .
 # kit-пути, всё ещё трекнутые в индексе потребителя (Windows/junction)
 python harness/tools/kit-layout/kit_layout.py tracked .
 # consumer-путь → kit source (promote copy-fallback)
-python harness/tools/kit-layout/kit_layout.py resolve-source .cursor/skills/handoff --root .
+python harness/tools/kit-layout/kit_layout.py resolve-source .agents/skills/handoff --root .
 # effective-конфиг: стеки, source_root, sparse, пути манифестов
 python harness/tools/kit-layout/kit_layout.py print-config --json .
 ```
 
-Паритет с link-скриптами проверен синтетикой (440 путей идентично) и на
-живом потребителе (нулевой plan). Движок — **дефолт** bootstrap; откат на
-legacy-скрипты: `LEGACY_LINKS=1` / `-LegacyLinks`.
+Паритет со старыми link-скриптами был проверен синтетикой (440 путей) и на
+живом потребителе (нулевой plan). Движок — **единственный** режим bootstrap;
+legacy link-скрипты удалены как duplicate layout engine.
 
 `apply` ведёт **fallback-манифест** `.kit/fallback.txt`
 (hardlink/copy + sha256) и регенерирует managed-блок `.gitignore`, чтобы
@@ -291,10 +296,6 @@ symlink, чей `readlink` указывает внутрь `harness/`, имя н
 `FAIL CONFLICT consumer-owned ...` с подсказкой к `exclude_resources`,
 неманифестнутый файл больше не выглядит «stale copy-fallback» — поэтому
 агент, увидев FAIL в `verify`/`kit-doctor`, сразу получает рецепт.
-Legacy link-скрипты (`LEGACY_LINKS=1`) — та же политика: consumer-owned
-путь → `SKIP consumer-owned ...`, перезапись только по явному opt-in
-`-ReplaceCopies` (ps1) / `KIT_REPLACE_COPIES=1` (sh).
-
 **Windows (junction).** Без symlink-привилегии каталоги линкуются через
 `mklink /J`. Git при `core.symlinks=false` идёт **внутрь** junction и трекает
 содержимое kit как обычные blob'ы потребителя — на свежем `git clone` вышли
@@ -391,16 +392,15 @@ powershell -NoProfile -File harness/scripts/fix-harness-gitdir.ps1 `
 ```
 
 `bootstrap-kit` через движок раскладывает effective-ресурсы `.kit.json`
-(стеки → фильтр) → alias editor roots (`.agents/skills`,
-`.claude/skills|commands`) → pi roots (`.pi/*`), при необходимости пишет
-thin `load-changed-files.sh` (только при выбранном стеке `1c`), затем
-`kit_layout.py verify`. Legacy-режим (`LEGACY_LINKS=1`): link cc-1c →
-overlay → tools → editor roots → pi roots.
+(стеки → фильтр) → compatibility/editor aliases (`.claude/*`, при включении
+`.cursor/*`) → pi roots (`.pi/*`), при необходимости пишет thin
+`load-changed-files.sh` (только при выбранном стеке `1c`), затем
+`kit_layout.py verify`.
 
-Link-скрипты заодно делают **prune** (tombstones): kit-ссылка, чей
-skill/tool/rule удалён или переименован upstream, снимается (`PRUNE:`).
-Локальные копии и чужие ссылки не трогаются; имена из `.kit/local-*.txt`
-пропускаются. Dry-run: `DRY_RUN=1` / `-DryRun` → `WOULD PRUNE:`.
+Движок делает **orphan-sweep**: kit-ссылка, чей skill/tool/rule удалён или
+переименован upstream, снимается. Локальные копии и чужие ссылки не
+трогаются; имена из `.kit/local-*.txt` пропускаются. `plan` показывает
+`WOULD REMOVE` без записи.
 
 `bootstrap-kit` также патчит **managed-секции** `AGENTS.md` (idea: teamai
 section-patcher): тела из `templates/sections/*.md` живут между якорями
@@ -421,12 +421,11 @@ ensureSkillFrontmatter): fix инжектирует блок или дописы
 фразы молча делают skill невидимым. Cursor-only `alwaysApply`/`globs` —
 WARN: переносимости не дают.
 
-- Linux: нативные `link-*.sh` (`ln -sfn`).
-- Windows: `link-*.ps1` (`mklink /J`; file `mklink`, при отсутствии прав —
-  **hardlink**, в крайнем случае copy). File-fallback'и пишутся в
-  `.kit/fallback.txt`, поэтому prune и `kit-doctor`
+- Linux: engine создаёт symlinks.
+- Windows: engine использует `mklink /J` для каталогов и file `mklink` для
+  файлов; при отсутствии прав — **hardlink**, в крайнем случае copy.
+  Fallback'и пишутся в `.kit/fallback.txt`, поэтому sweep и `kit-doctor`
   их видят (см. § Pitfalls «File symlink без прав»).
-- Git Bash на Windows: `link-*.sh` делегируют в `.ps1`.
 
 ### Pitfalls
 
@@ -436,7 +435,7 @@ WARN: переносимости не дают.
   **untrack**; потом bootstrap (иначе CONFLICT — потребительский путь
   не затирается).
   - Linux: kit-ссылка — symlink (mode `120000`), старые трекнутые копии
-    дают `D` в `.cursor/skills/*` и `tools/*`.
+    дают `D` в `.agents/skills/*` и `tools/*`.
   - Windows без symlink-привилегии: junction git не считает symlink'ом,
     поэтому kit-файлы не удаляются, а **перезаписываются** (`M`), а `D`
     приходят в основном от потребительских файлов внутри kit-каталогов
@@ -482,12 +481,12 @@ WARN: переносимости не дают.
   Если у потребителя они не в `.gitignore` — добавить: `/.pi/*`.
 - **Ручной список kit-путей в `.gitignore` дублирует managed-блок** — после
   появления managed-блока (`# >>> kit-managed: begin`) ручные строки
-  `.cursor/skills/...`, `/.pi/*` и т.п. лишние: `verify`/`kit-doctor`
+  `.agents/skills/...`, `/.pi/*` и т.п. лишние: `verify`/`kit-doctor`
   предупреждают о пересечении. Удали свои строки (блок перегенерируется
   bootstrap), оставшийся untracked-мусор добирает managed-блок. На Linux
   ссылки kit — именно symlink'и: ручные шаблоны с завершающим `/`
   (`xlsx/`, `prompt-enhancer/`) матчат только каталоги и дают `??` в
-  `git status`; managed-блок корня пишет `/.cursor/skills/xlsx` (без слэша)
+  `git status`; managed-блок корня пишет `/.agents/skills/xlsx` (без слэша)
   и покрывает их.
 - **`bootstrap-kit`/`kit_layout.py` через `tools/sandbox/run.sh` над
   Windows-деревом** — target ссылок читается как `/mnt/host/...`
@@ -531,8 +530,8 @@ WARN: переносимости не дают.
 - **Старый worktree** — merge → hydrate harness → `bootstrap-kit` → verify.
 - **Агент/UI не видит skill (Zed, Cursor slash)** — читается `.agents/skills`
   (у Zed это корень скиллов проекта), а не `.cursor/skills`. `bootstrap-kit`
-  делает junction/symlink `.agents/skills` → `.cursor/skills`
-  (и `.claude/skills`). Не копировать потребительский
+  раскладывает skills в канонический `.agents/skills`; `.cursor/skills`
+  — только compatibility alias, `.claude/skills` смотрит в `.agents/skills`. Не копировать потребительский
   `setup-project-symlinks.sh` целиком (`src/cf` — layout потребителя).
 - **Нет node / python / rtk на голом Windows-worktree** — слот Docker
   уже содержит их в образе; 42/`features` — нет. Скрипт
@@ -552,11 +551,12 @@ Upstream [cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills) vendor
 в `stacks/1c/skills/`. Promote = sync в **этом** репо → commit → bump gitlink у
 потребителей.
 
-**Потребитель** после bump (или весь стек через `bootstrap-kit`):
+**Потребитель** после bump применяет весь стек через `bootstrap-kit`;
+точечный план без записи:
 
 ```bash
-DRY_RUN=1 bash harness/scripts/link-cc-1c-skills.sh . .kit/local-skills.txt
-bash harness/scripts/link-cc-1c-skills.sh . .kit/local-skills.txt
+python harness/tools/kit-layout/kit_layout.py plan .
+bash harness/scripts/bootstrap-kit.sh .
 ```
 
 - LOCAL manifest: `.kit/local-skills.txt` (шаблон
@@ -580,12 +580,8 @@ orchestrated-child, orchestrator) переписаны линейно без 1С
 компаньонах `stacks/1c/cursor/skills/<name>-1c`, которые core-версия
 вызывает по generic-указателю в начале пайплайна (см. § Stack authoring).
 
-**Потребитель** после cc-1c link:
-
-```bash
-DRY_RUN=1 bash harness/scripts/link-cursor-overlay.sh . .kit/local-overlay.txt
-bash harness/scripts/link-cursor-overlay.sh . .kit/local-overlay.txt
-```
+**Потребитель** применяет общий overlay тем же `bootstrap-kit` /
+`kit_layout.py plan`; отдельный overlay-скрипт не нужен.
 
 - Skills: `mklink /J`. Rules/commands: **file** `mklink` (Windows Developer
   Mode); без прав — hardlink, затем copy (см. `.kit/fallback.txt`).
@@ -596,11 +592,11 @@ bash harness/scripts/link-cursor-overlay.sh . .kit/local-overlay.txt
 [pi](https://pi.dev) читает навыки из `.agents/skills` (линк kit) и контекст
 из `AGENTS.md`. `bootstrap-kit` дополнительно линкует:
 
-- `.pi/skills` → `.cursor/skills` (относительные ссылки из команд),
-- `.pi/prompts` → `.cursor/commands` (prompt templates `/имя`),
+- `.pi/skills` → `.agents/skills` (относительные ссылки из команд),
+- `.pi/prompts` → `.agents/prompts` (prompt templates `/имя`),
 - `.pi/extensions` → `harness/pi/extensions` (расширения kit).
 
-Вручную: `bash harness/scripts/link-pi-roots.sh .` (Win — `.ps1`).
+Вручную отдельные pi-ссылки не создаём — это часть `kit_layout.py apply`.
 Расширение `auto-session-title` — [pi/extensions/](pi/extensions/);
 Zed/ACP — `node harness/pi/scripts/patch-pi-acp-session-title.mjs`.
 Канон: [core/docs/ai/pi-harness.md](core/docs/ai/pi-harness.md).
@@ -620,13 +616,6 @@ Load engine:
 `stacks/1c/tools/load-changed-files/load-changed-files.sh`; корень потребителя — wrapper
 (пишется bootstrap только при выбранном стеке `1c`).
 
-**Потребитель** после overlay link:
-
-```bash
-DRY_RUN=1 bash harness/scripts/link-kit-tools.sh . .kit/local-tools.txt
-bash harness/scripts/link-kit-tools.sh . .kit/local-tools.txt
-```
-
 - BSLLS binary не в git: один раз на хост
   `bash harness/stacks/1c/tools/bsl-check/update-bsl-language-server.sh` (**без**
   `--latest` = пин `BSLLS_VERSION`) пишет в **кэш**, не в worktree. Канон:
@@ -640,8 +629,7 @@ bash harness/scripts/link-kit-tools.sh . .kit/local-tools.txt
 - Доки: [stacks/1c/docs/ai/load-config-to-dev.md](stacks/1c/docs/ai/load-config-to-dev.md).
 
 Порядок bootstrap второго ПК: `git submodule update --init` →
-`bootstrap-kit` (или три link-скрипта) → BSLLS в кэш хоста (не worktree) →
-Reload Window.
+`bootstrap-kit` → BSLLS в кэш хоста (не worktree) → Reload Window.
 
 ## Подключение в проект
 

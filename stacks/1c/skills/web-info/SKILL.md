@@ -26,7 +26,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/web-info/scripts/web-info.py" <параметры>
+python ".agents/skills/web-info/scripts/web-info.py" <параметры>
 ```
 
 ### Параметры скрипта
@@ -62,8 +62,8 @@ Apache, но не публикаций. Убедиться в конкретно
 
 ```bash
 # Статус по умолчанию
-bash tools/sandbox/run.sh python ".cursor/skills/web-info/scripts/web-info.py"
+python ".agents/skills/web-info/scripts/web-info.py"
 
 # Указать путь к Apache
-bash tools/sandbox/run.sh python ".cursor/skills/web-info/scripts/web-info.py" -ApachePath "C:\tools\apache24"
+python ".agents/skills/web-info/scripts/web-info.py" -ApachePath "C:\tools\apache24"
 ```

@@ -39,7 +39,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/epf-dump/scripts/epf-dump.py" <параметры>
+python ".agents/skills/epf-dump/scripts/epf-dump.py" <параметры>
 ```
 
 ### Параметры скрипта
@@ -64,8 +64,8 @@ bash tools/sandbox/run.sh python ".cursor/skills/epf-dump/scripts/epf-dump.py" <
 
 ```bash
 # Разборка обработки (файловая база)
-bash tools/sandbox/run.sh python ".cursor/skills/epf-dump/scripts/epf-dump.py" -InfoBasePath "C:\Bases\MyDB" -InputFile "build/МояОбработка.epf" -OutputDir "src"
+python ".agents/skills/epf-dump/scripts/epf-dump.py" -InfoBasePath "C:\Bases\MyDB" -InputFile "build/МояОбработка.epf" -OutputDir "src"
 
 # Серверная база
-bash tools/sandbox/run.sh python ".cursor/skills/epf-dump/scripts/epf-dump.py" -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -InputFile "build/МояОбработка.epf" -OutputDir "src"
+python ".agents/skills/epf-dump/scripts/epf-dump.py" -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -InputFile "build/МояОбработка.epf" -OutputDir "src"
 ```

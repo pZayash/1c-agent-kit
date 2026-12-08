@@ -1,4 +1,4 @@
-I want you to refactor my .cursor/SKILLS and AGENTS.md and README.md file
+I want you to refactor my .agents/skills and AGENTS.md and README.md file
 to follow progressive disclosure principles.
 
 Канон раскладки `docs/` и оглавлений:

@@ -24,7 +24,7 @@ allowed-tools:
 | `OutFile` | нет | Записать отчёт в файл |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/xdto-validate/scripts/xdto-validate.py" -PackagePath "<путь>"
+python ".agents/skills/xdto-validate/scripts/xdto-validate.py" -PackagePath "<путь>"
 ```
 
 `[ERROR]` — платформа такой пакет не примет либо примет неправильно.

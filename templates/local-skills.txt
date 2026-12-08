@@ -1,7 +1,7 @@
 # LOCAL skills — шаблон для нового потребителя kit
 # Скопируйте в .kit/local-skills.txt (tracked, consumer-owned) и дополните.
 # cc-1c junction: harness/stacks/1c/skills/
-# Overlay A+B: harness/core/cursor/skills/ + harness/stacks/1c/cursor/skills/ (link-cursor-overlay)
+# Overlay A+B: harness/core/cursor/skills/ + harness/stacks/1c/cursor/skills/ (kit-layout engine)
 
 web-test
 sandbox

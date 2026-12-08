@@ -6,7 +6,7 @@ description: Implement tasks from a spec change. Use when the user wants to star
 Implement tasks from a spec change (`specs/changes/<name>/`).
 
 **Компаньоны**: если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/spec-apply-<s>/SKILL.md` — прочти все такие компаньоны
+`.agents/skills/spec-apply-<s>/SKILL.md` — прочти все такие компаньоны
 до шага 1, в порядке `stacks:[]`.
 
 Инструмент: `python harness/tools/kit-spec/kit_spec.py` (далее `kit_spec`).

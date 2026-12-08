@@ -49,7 +49,7 @@ python tools/xml-wellformed/check.py src/cfe/ТОРГ29_/**/*.xml
 - После `meta-edit` / `meta-compile` по `conf/` — **metadata-xml-lint**:
 
 ```bash
-bash tools/sandbox/run.sh python tools/metadata-xml-lint/check.py path/to/Object.xml
+python tools/metadata-xml-lint/check.py path/to/Object.xml
 ```
 
 ## Коды возврата

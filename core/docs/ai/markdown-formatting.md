@@ -8,7 +8,7 @@ kit (пилот и другие проекты).
 ## Автоматическое применение
 
 Правила форматирования — этот файл. Overlay kit ставит
-`.cursor/rules/markdown-formatting.mdc` (alwaysApply) со ссылкой сюда.
+`.agents/rules/markdown-formatting.mdc` (alwaysApply) со ссылкой сюда.
 Раскладка папок `docs/`: [docs-layout.md](docs-layout.md).
 
 ## Проверка соответствия

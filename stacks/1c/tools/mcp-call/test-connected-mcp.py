@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke всех MCP-серверов из .cursor/mcp.json / .mcp.json (подключённые в Cursor)."""
+"""Smoke всех MCP-серверов из .mcp.json (`.cursor/mcp.json` — legacy fallback)."""
 
 from __future__ import annotations
 
@@ -22,10 +22,10 @@ def _reconfigure_stdio() -> None:
 
 
 def _find_config() -> Path:
-    for candidate in (Path.cwd() / ".cursor" / "mcp.json", Path.cwd() / ".mcp.json"):
+    for candidate in (Path.cwd() / ".mcp.json", Path.cwd() / ".cursor" / "mcp.json"):
         if candidate.is_file():
             return candidate
-    raise FileNotFoundError("Не найден .cursor/mcp.json или .mcp.json")
+    raise FileNotFoundError("Не найден .mcp.json или legacy .cursor/mcp.json")
 
 
 def _sandbox_url(url: str) -> str:

@@ -15,7 +15,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/v8-xsd-fetch/scripts/v8-xsd-fetch.py" -Versions "2.20"
+python ".agents/skills/v8-xsd-fetch/scripts/v8-xsd-fetch.py" -Versions "2.20"
 ```
 
 | Параметр | Описание |

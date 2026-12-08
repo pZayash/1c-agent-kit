@@ -9,7 +9,6 @@
 #   SKIP_VERIFY=1
 #   SKIP_DEPS=1       — не звать init-kit-deps
 #   SKIP_SECTIONS=1   — не патчить managed-секции AGENTS.md
-#   LEGACY_LINKS=1    — раскладка legacy link-скриптами (дефолт: kit-layout)
 #   HARNESS_REL=harness
 set -euo pipefail
 
@@ -31,7 +30,6 @@ if kit_is_windows; then
   [[ "$SKIP_VERIFY" == "1" ]] && args+=(-SkipVerify)
   [[ "${SKIP_DEPS:-0}" == "1" ]] && args+=(-SkipDeps)
   [[ "${SKIP_SECTIONS:-0}" == "1" ]] && args+=(-SkipSections)
-  [[ "${LEGACY_LINKS:-0}" == "1" ]] && args+=(-LegacyLinks)
   ps_exe="$(kit_powershell)" || { echo "ERROR: PowerShell не найден (Windows-ветка kit идёт через .ps1)" >&2; exit 1; }
   exec "$ps_exe" -NoProfile -ExecutionPolicy Bypass -File "$PS1" "${args[@]}"
 fi
@@ -107,98 +105,79 @@ KIT_STACKS=""
 KIT_SPARSE=0
 STACK_1C=0
 
-if [[ "${LEGACY_LINKS:-0}" != "1" ]]; then
-  echo "=== kit-layout (engine) ==="
-  [[ -n "$PY" ]] || { echo "kit-layout needs python on PATH (or LEGACY_LINKS=1)" >&2; exit 1; }
+echo "=== kit-layout (engine) ==="
+[[ -n "$PY" ]] || { echo "kit-layout needs python on PATH" >&2; exit 1; }
 
-  # 1) Конфиг: единственный парсер .kit.json — print-config --json (он же
-  #    валидирует до любых мутаций). Под устаревшим sparse-паттерном
-  #    stack.json выбранного стека может быть скрыт → расширяем checkout
-  #    и повторяем (иначе ложный unknown-stack).
-  if ! cfg="$(kit_print_config_json "$CONSUMER_ROOT" "$HARNESS_REL")"; then
-    if [[ -f "$CONSUMER_ROOT/.kit.json" ]] \
-        && git -C "$HARNESS_ROOT" sparse-checkout list >/dev/null 2>&1; then
-      echo "WARN: print-config failed under sparse-checkout — widening to /* and retrying" >&2
-      if [[ "$DRY_RUN" != "1" ]]; then
-        MSYS_NO_PATHCONV=1 git -C "$HARNESS_ROOT" sparse-checkout set --no-cone '/*'
-      fi
-      cfg="$(kit_print_config_json "$CONSUMER_ROOT" "$HARNESS_REL")" || {
-        echo "ERROR: .kit.json не проходит валидацию" >&2; exit 1; }
-    else
-      echo "ERROR: print-config failed" >&2; exit 1
+# 1) Конфиг: единственный парсер .kit.json — print-config --json (он же
+#    валидирует до любых мутаций). Под устаревшим sparse-паттерном
+#    stack.json выбранного стека может быть скрыт → расширяем checkout
+#    и повторяем (иначе ложный unknown-stack).
+if ! cfg="$(kit_print_config_json "$CONSUMER_ROOT" "$HARNESS_REL")"; then
+  if [[ -f "$CONSUMER_ROOT/.kit.json" ]] \
+      && git -C "$HARNESS_ROOT" sparse-checkout list >/dev/null 2>&1; then
+    echo "WARN: print-config failed under sparse-checkout — widening to /* and retrying" >&2
+    if [[ "$DRY_RUN" != "1" ]]; then
+      MSYS_NO_PATHCONV=1 git -C "$HARNESS_ROOT" sparse-checkout set --no-cone '/*'
     fi
+    cfg="$(kit_print_config_json "$CONSUMER_ROOT" "$HARNESS_REL")" || {
+      echo "ERROR: .kit.json не проходит валидацию" >&2; exit 1; }
+  else
+    echo "ERROR: print-config failed" >&2; exit 1
   fi
+fi
 
-  if [[ ! -f "$CONSUMER_ROOT/.kit.json" ]]; then
-    cat >&2 <<'EOS'
+if [[ ! -f "$CONSUMER_ROOT/.kit.json" ]]; then
+  cat >&2 <<'EOS'
 HINT: .kit.json отсутствует — режим core-only (stacks: []).
 Чтобы включить стек, создайте в корне потребителя, напр.:
-  {"version": 1, "stacks": ["1c"], "source_root": "conf/", "sparse": false}
+{"version": 1, "stacks": ["1c"], "source_root": "conf/", "sparse": false}
 EOS
-  fi
+fi
 
-  eval "$("$PY" -c 'import json,sys
+eval "$("$PY" -c 'import json,sys
 c=json.loads(sys.stdin.read())
 s=c.get("stacks")
 if s is None: s=c.get("effective_stacks") or []
 print("KIT_STACKS=" + ("*" if s=="*" else " ".join(str(x) for x in s)))
 print("KIT_SPARSE=" + ("1" if c.get("sparse") else "0"))' <<<"$cfg")"
 
-  # 2) Sparse: позитивный паттерн (работает и когда stacks/* уже скрыты;
-  #    stack.json ВСЕГДА в checkout — валидация имён). "*" под KIT_LEGACY
-  #    требует всех файлов → снимаем sparse.
-  sparse_active() { git -C "$HARNESS_ROOT" sparse-checkout list >/dev/null 2>&1; }
-  if [[ "$KIT_STACKS" == "*" ]]; then
-    if sparse_active; then
-      echo "WARN: effective stacks = * (KIT_LEGACY) — sparse-checkout disable (все файлы нужны)" >&2
-      if [[ "$DRY_RUN" == "1" ]]; then echo "WOULD: git -C $HARNESS_REL sparse-checkout disable"
-      else git -C "$HARNESS_ROOT" sparse-checkout disable; fi
-    fi
-  elif [[ -f "$CONSUMER_ROOT/.kit.json" ]]; then
-    if [[ "$KIT_SPARSE" == "1" ]]; then
-      pats=('/*' '!/stacks/*' '/stacks/*/stack.json')
-      for s in $KIT_STACKS; do pats+=("/stacks/$s/"); done
-      if [[ "$DRY_RUN" == "1" ]]; then
-        echo "WOULD: git -C $HARNESS_REL sparse-checkout set --no-cone ${pats[*]}"
-      else
-        # MSYS_NO_PATHCONV: в Git Bash паттерны вида /stacks/x/ иначе
-        # превращаются в C:/Program Files/Git/stacks/x/ и прячут стек.
-        MSYS_NO_PATHCONV=1 git -C "$HARNESS_ROOT" sparse-checkout set --no-cone "${pats[@]}"
-      fi
-    elif sparse_active; then
-      if [[ "$DRY_RUN" == "1" ]]; then echo "WOULD: git -C $HARNESS_REL sparse-checkout disable"
-      else git -C "$HARNESS_ROOT" sparse-checkout disable; fi
-    fi
+# 2) Sparse: позитивный паттерн (работает и когда stacks/* уже скрыты;
+#    stack.json ВСЕГДА в checkout — валидация имён). "*" под KIT_LEGACY
+#    требует всех файлов → снимаем sparse.
+sparse_active() { git -C "$HARNESS_ROOT" sparse-checkout list >/dev/null 2>&1; }
+if [[ "$KIT_STACKS" == "*" ]]; then
+  if sparse_active; then
+    echo "WARN: effective stacks = * (KIT_LEGACY) — sparse-checkout disable (все файлы нужны)" >&2
+    if [[ "$DRY_RUN" == "1" ]]; then echo "WOULD: git -C $HARNESS_REL sparse-checkout disable"
+    else git -C "$HARNESS_ROOT" sparse-checkout disable; fi
   fi
-  if [[ "${KIT_LEGACY:-0}" == "1" && "$KIT_SPARSE" == "1" ]]; then
-    echo "WARN: KIT_LEGACY=1 под sparse — режим ['*'] требует всех файлов;" >&2
-    echo "      задайте \"sparse\": false или git -C $HARNESS_REL sparse-checkout disable" >&2
+elif [[ -f "$CONSUMER_ROOT/.kit.json" ]]; then
+  if [[ "$KIT_SPARSE" == "1" ]]; then
+    pats=('/*' '!/stacks/*' '/stacks/*/stack.json')
+    for s in $KIT_STACKS; do pats+=("/stacks/$s/"); done
+    if [[ "$DRY_RUN" == "1" ]]; then
+      echo "WOULD: git -C $HARNESS_REL sparse-checkout set --no-cone ${pats[*]}"
+    else
+      # MSYS_NO_PATHCONV: в Git Bash паттерны вида /stacks/x/ иначе
+      # превращаются в C:/Program Files/Git/stacks/x/ и прячут стек.
+      MSYS_NO_PATHCONV=1 git -C "$HARNESS_ROOT" sparse-checkout set --no-cone "${pats[@]}"
+    fi
+  elif sparse_active; then
+    if [[ "$DRY_RUN" == "1" ]]; then echo "WOULD: git -C $HARNESS_REL sparse-checkout disable"
+    else git -C "$HARNESS_ROOT" sparse-checkout disable; fi
   fi
-
-  # 3) apply
-  lcmd=apply
-  [[ "$DRY_RUN" == "1" ]] && lcmd=plan
-  HARNESS_REL="$HARNESS_REL" "$PY" "$KIT_LAYOUT" "$lcmd" "$CONSUMER_ROOT"
-
-  if [[ "$KIT_STACKS" == "*" || " $KIT_STACKS " == *" 1c "* ]]; then STACK_1C=1; fi
-else
-  echo "=== link-cc-1c-skills ==="
-  bash "$SCRIPT_DIR/link-cc-1c-skills.sh" "$CONSUMER_ROOT" "$(kit_local_manifest_rel "$CONSUMER_ROOT" skills)"
-
-  echo "=== link-cursor-overlay ==="
-  bash "$SCRIPT_DIR/link-cursor-overlay.sh" "$CONSUMER_ROOT" "$(kit_local_manifest_rel "$CONSUMER_ROOT" overlay)"
-
-  echo "=== link-kit-tools ==="
-  bash "$SCRIPT_DIR/link-kit-tools.sh" "$CONSUMER_ROOT" "$(kit_local_manifest_rel "$CONSUMER_ROOT" tools)"
-
-  echo "=== link-editor-roots ==="
-  bash "$SCRIPT_DIR/link-editor-roots.sh" "$CONSUMER_ROOT"
-
-  echo "=== link-pi-roots ==="
-  HARNESS_REL="$HARNESS_REL" bash "$SCRIPT_DIR/link-pi-roots.sh" "$CONSUMER_ROOT"
-
-  STACK_1C=1
 fi
+if [[ "${KIT_LEGACY:-0}" == "1" && "$KIT_SPARSE" == "1" ]]; then
+  echo "WARN: KIT_LEGACY=1 под sparse — режим ['*'] требует всех файлов;" >&2
+  echo "      задайте \"sparse\": false или git -C $HARNESS_REL sparse-checkout disable" >&2
+fi
+
+# 3) apply
+lcmd=apply
+[[ "$DRY_RUN" == "1" ]] && lcmd=plan
+HARNESS_REL="$HARNESS_REL" "$PY" "$KIT_LAYOUT" "$lcmd" "$CONSUMER_ROOT"
+
+if [[ "$KIT_STACKS" == "*" || " $KIT_STACKS " == *" 1c "* ]]; then STACK_1C=1; fi
 
 if [[ "${SKIP_SECTIONS:-0}" != "1" && -d "$HARNESS_ROOT/templates/sections" && -f "$CONSUMER_ROOT/AGENTS.md" ]]; then
   PY="$(command -v python || command -v python3 || true)"

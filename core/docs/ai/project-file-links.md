@@ -1,7 +1,7 @@
 # Кликабельные ссылки на файлы проекта
 
 Канон для ответов агентов в **Cursor** (чат, Composer, agent-slot) и для markdown в репозитории.
-Краткое правило IDE: [.cursor/rules/project-file-links.mdc](../../../../.cursor/rules/project-file-links.mdc).
+Краткое правило IDE: [.agents/rules/project-file-links.mdc](../../../../.agents/rules/project-file-links.mdc).
 
 ## Зачем
 
@@ -129,5 +129,4 @@ conf/CommonModules/%D1%8F%D1%8F_%D0%A3%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%D0%9E
 
 - Имена **новых** файлов агентом — латиница ([markdown-formatting.md § Имена](markdown-formatting.md));
   существующие кириллические пути в `conf/` и legacy `docs/` не трогать.
-- Handoff, spec-флоу, review: те же форматы ([handoff/SKILL.md](../../../../.cursor/skills/handoff/SKILL.md)).
-- Реестр cursor rules: [cursor-rules.md](../../../../docs/ai/cursor-rules.md).
+- Handoff, spec-флоу, review: те же форматы ([handoff/SKILL.md](../../../../.agents/skills/handoff/SKILL.md)).

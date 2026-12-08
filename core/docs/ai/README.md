@@ -18,16 +18,16 @@
 
 | Файл | Зачем |
 | --- | --- |
-| [sandbox.md](sandbox.md) | Docker-песочница, `run.sh` |
-| [agent-command-allowlist.md](agent-command-allowlist.md) | allowlist Cursor/Claude |
+| [sandbox.md](sandbox.md) | reserve/legacy Docker sandbox |
+| [agent-command-allowlist.md](agent-command-allowlist.md) | legacy Cursor/Claude allowlist |
 | [git-workflow.md](git-workflow.md) | git для агентов; регистр путей NTFS |
 
 Скиллы: `harness/core/cursor/skills/` (срез B). Tools:
 `harness/core/tools/{sandbox,git-partial-stage.py}` +
 `harness/stacks/1c/tools/{bsl-check,load-changed-files}`.
 
-`tools/sandbox/` и `.cursor/cli.json` — junction/copy у потребителя. Пилот ORG: addendum
-`docs/ai/git-workflow-org.md` (не в kit).
+`tools/sandbox/` — reserve tool у потребителя; `.cursor/cli.json` больше не раскладывается.
+Пилот ORG: addendum `docs/ai/git-workflow-org.md` (не в kit).
 
 ## Срез 3b (2026-08-18)
 
@@ -90,7 +90,7 @@ Enforced cursor-rule: `core/cursor/rules/commit-hygiene.mdc` (`alwaysApply: true
 | --- | --- |
 | [mcp-config.md](mcp-config.md) | `.mcp.json` канон: committable, `${VAR}` из `.env`; discovery; tools `mcp-call` |
 
-Tool: `harness/stacks/1c/tools/mcp-call/` (link-kit-tools). Потребитель: `.mcp.json`,
+Tool: `harness/stacks/1c/tools/mcp-call/` (kit-layout → `tools/mcp-call`). Потребитель: `.mcp.json`,
 `.env` значения, `tools/mcp-call-examples/`.
 
 ## Срез pi-harness (2026-09-14)
@@ -100,7 +100,7 @@ Tool: `harness/stacks/1c/tools/mcp-call/` (link-kit-tools). Потребител
 | [pi-harness.md](pi-harness.md) | pi: `.agents/skills`, `.pi/{skills,prompts,extensions}`, AGENTS.md, Zed/ACP |
 
 Overlay: `harness/pi/` (`extensions/auto-session-title.ts`), линк —
-`scripts/link-pi-roots.*` (в `bootstrap-kit`).
+`kit_layout.py apply` (в `bootstrap-kit`).
 
 ## Срез orchestrator (2026-09-25)
 

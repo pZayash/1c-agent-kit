@@ -21,13 +21,13 @@ LoadConfigFromFiles; скилл в `LOCAL_SKILLS` sync.py.
 ### Inline mode (простые операции)
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/meta-edit/scripts/meta-edit.py" -ObjectPath "<path>" -Operation <op> -Value "<val>"
+python ".agents/skills/meta-edit/scripts/meta-edit.py" -ObjectPath "<path>" -Operation <op> -Value "<val>"
 ```
 
 ### JSON mode (сложные/комбинированные)
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/meta-edit/scripts/meta-edit.py" -DefinitionFile "<json>" -ObjectPath "<path>"
+python ".agents/skills/meta-edit/scripts/meta-edit.py" -DefinitionFile "<json>" -ObjectPath "<path>"
 ```
 
 | Параметр | Описание |

@@ -21,7 +21,7 @@ description: >-
 
 ## Что подгрузить в следующей сессии (1С-часть)
 
-- **Навыки**: релевантные 1С-скиллы из `.cursor/skills/` (например
+- **Навыки**: релевантные 1С-скиллы из `.agents/skills/` (например
   `form-edit`, `bsl-check`, `code-analysis-orchestrator`,
   `load-changed-files`).
 - **MCP** (если нужны факты из ИБ, не из `conf/`):

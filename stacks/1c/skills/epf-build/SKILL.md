@@ -41,7 +41,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py" <параметры>
+python ".agents/skills/epf-build/scripts/epf-build.py" <параметры>
 ```
 
 ### Параметры скрипта
@@ -80,8 +80,8 @@ bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py"
 
 ```bash
 # Сборка обработки (файловая база)
-bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py" -InfoBasePath "C:\Bases\MyDB" -SourceFile "src/МояОбработка.xml" -OutputFile "build/МояОбработка.epf"
+python ".agents/skills/epf-build/scripts/epf-build.py" -InfoBasePath "C:\Bases\MyDB" -SourceFile "src/МояОбработка.xml" -OutputFile "build/МояОбработка.epf"
 
 # Серверная база
-bash tools/sandbox/run.sh python ".cursor/skills/epf-build/scripts/epf-build.py" -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -SourceFile "src/МояОбработка.xml" -OutputFile "build/МояОбработка.epf"
+python ".agents/skills/epf-build/scripts/epf-build.py" -InfoBaseServer "srv01" -InfoBaseRef "MyDB" -UserName "Admin" -Password "secret" -SourceFile "src/МояОбработка.xml" -OutputFile "build/МояОбработка.epf"
 ```

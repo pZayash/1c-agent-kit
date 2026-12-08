@@ -25,7 +25,7 @@ allowed-tools:
 | `OutFile` | Записать результат в файл (UTF-8 BOM) |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/skd-info/scripts/skd-info.py" -TemplatePath "<путь>"
+python ".agents/skills/skd-info/scripts/skd-info.py" -TemplatePath "<путь>"
 ```
 
 С указанием режима:

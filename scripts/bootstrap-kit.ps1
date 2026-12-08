@@ -17,9 +17,7 @@ param(
 
     [switch]$SkipDeps,
 
-    [switch]$SkipSections,
-
-    [switch]$LegacyLinks
+    [switch]$SkipSections
 )
 
 $ErrorActionPreference = "Stop"
@@ -60,14 +58,14 @@ if (-not $hasShLf) {
 
 # Namespace guard: links created by another namespace (or after the consumer
 # tree was moved) must not be relinked here. The engine also refuses, but this
-# stops legacy link-*.ps1 steps before they touch anything. ASCII only (PS 5.1).
+# stops before kit-layout mutations touch anything. ASCII only (PS 5.1).
 . (Join-Path $scripts "_win-reparse.ps1")
 $nsCandidates = @(
     ".agents\skills", ".claude\skills", ".claude\commands",
     ".pi\skills", ".pi\prompts", ".pi\extensions"
 )
 # Dynamic reparse scan - new stack kit-tools are picked up without a list edit.
-foreach ($d in @(".cursor\skills", ".cursor\rules", ".cursor\commands", "tools")) {
+foreach ($d in @(".agents\skills", ".agents\rules", ".agents\prompts", ".agents\subagents", ".cursor\skills", ".cursor\rules", ".cursor\commands", ".cursor\agents", "tools")) {
     $full = Join-Path $root $d
     if (Test-Path -LiteralPath $full) {
         Get-ChildItem -LiteralPath $full -Force | ForEach-Object {
@@ -92,111 +90,83 @@ if ($foreignLinks.Count -gt 0) {
     exit 2
 }
 
-$common = @{
-    ConsumerRoot = $root
-    HarnessRel   = $HarnessRel
-}
-if ($DryRun) { $common["DryRun"] = $true }
-
 $py = Get-Command python -ErrorAction SilentlyContinue
 if (-not $py) { $py = Get-Command python3 -ErrorAction SilentlyContinue }
 $kitLayout = Join-Path $harness "tools\kit-layout\kit_layout.py"
 $stack1c = $false
 
-if (-not $LegacyLinks) {
-    Write-Host "=== kit-layout (engine) ==="
-    if (-not $py) { throw "kit-layout needs python on PATH (or -LegacyLinks)" }
-    $env:HARNESS_REL = $HarnessRel
+Write-Host "=== kit-layout (engine) ==="
+if (-not $py) { throw "kit-layout needs python on PATH" }
+$env:HARNESS_REL = $HarnessRel
 
-    function Test-SparseActive {
-        # PS7 + EAP=Stop: non-zero exit throws before 2>$null applies.
-        try { & git -C $harness sparse-checkout list 2>$null | Out-Null }
-        catch { }
-        return ($LASTEXITCODE -eq 0)
-    }
-
-    # 1) Config: the only .kit.json parser is print-config --json (validates
-    #    before any mutation). A stale sparse pattern may hide the selected
-    #    stack's stack.json -> widen the checkout and retry once.
-    $cfgText = & $py.Source $kitLayout print-config $root --harness-rel $HarnessRel --json
-    if ($LASTEXITCODE -ne 0) {
-        if ((Test-Path (Join-Path $root ".kit.json")) -and (Test-SparseActive)) {
-            Write-Host "WARN: print-config failed under sparse-checkout - widening to /* and retrying"
-            if (-not $DryRun) { & git -C $harness sparse-checkout set --no-cone '/*' }
-            $cfgText = & $py.Source $kitLayout print-config $root --harness-rel $HarnessRel --json
-        }
-        if ($LASTEXITCODE -ne 0) { throw "print-config failed (.kit.json invalid)" }
-    }
-
-    if (-not (Test-Path (Join-Path $root ".kit.json"))) {
-        Write-Host "HINT: no .kit.json - core-only mode (stacks: [])."
-        Write-Host 'HINT: to enable a stack create e.g.:'
-        Write-Host 'HINT:   {"version": 1, "stacks": ["1c"], "source_root": "conf/", "sparse": false}'
-    }
-
-    $cfg = ($cfgText | Out-String) | ConvertFrom-Json
-    $kitStacks = @()
-    if ($null -ne $cfg.stacks) { $kitStacks = @($cfg.stacks) }
-    elseif ($null -ne $cfg.effective_stacks) { $kitStacks = @($cfg.effective_stacks) }
-    $kitSparse = [bool]$cfg.sparse
-
-    # 2) Sparse: positive pattern (works when stacks/* are already hidden;
-    #    stack.json ALWAYS stays in checkout for name validation). "*" under
-    #    KIT_LEGACY needs all files -> disable sparse.
-    if ($kitStacks -contains "*") {
-        if (Test-SparseActive) {
-            Write-Host "WARN: effective stacks = * (KIT_LEGACY) - sparse-checkout disable"
-            if ($DryRun) { Write-Host "WOULD: git -C $HarnessRel sparse-checkout disable" }
-            else { & git -C $harness sparse-checkout disable }
-        }
-    } elseif (Test-Path (Join-Path $root ".kit.json")) {
-        if ($kitSparse) {
-            $pats = @('/*', '!/stacks/*', '/stacks/*/stack.json')
-            foreach ($s in $kitStacks) { $pats += "/stacks/$s/" }
-            if ($DryRun) {
-                Write-Host "WOULD: git -C $HarnessRel sparse-checkout set --no-cone $($pats -join ' ')"
-            } else {
-                & git -C $harness sparse-checkout set --no-cone @pats
-            }
-        } elseif (Test-SparseActive) {
-            if ($DryRun) { Write-Host "WOULD: git -C $HarnessRel sparse-checkout disable" }
-            else { & git -C $harness sparse-checkout disable }
-        }
-    }
-    if ($env:KIT_LEGACY -eq "1" -and $kitSparse) {
-        Write-Host 'WARN: KIT_LEGACY=1 under sparse - mode ["*"] needs all files;'
-        Write-Host "      set `"sparse`": false or run git -C $HarnessRel sparse-checkout disable"
-    }
-
-    # 3) apply
-    $lcmd = "apply"
-    if ($DryRun) { $lcmd = "plan" }
-    & $py.Source $kitLayout $lcmd $root
-    if ($LASTEXITCODE -ne 0) { throw "kit-layout $lcmd failed" }
-
-    $stack1c = (($kitStacks -contains "*") -or ($kitStacks -contains "1c"))
-} else {
-    Write-Host "=== link-cc-1c-skills ==="
-    & (Join-Path $scripts "link-cc-1c-skills.ps1") @common -LocalManifest (Get-KitLocalManifest $root "skills")
-
-    Write-Host "=== link-cursor-overlay ==="
-    & (Join-Path $scripts "link-cursor-overlay.ps1") @common -LocalManifest (Get-KitLocalManifest $root "overlay")
-
-    Write-Host "=== link-kit-tools ==="
-    & (Join-Path $scripts "link-kit-tools.ps1") @common -LocalManifest (Get-KitLocalManifest $root "tools")
-
-    Write-Host "=== link-editor-roots ==="
-    $editor = @{ ConsumerRoot = $root }
-    if ($DryRun) { $editor["DryRun"] = $true }
-    & (Join-Path $scripts "link-editor-roots.ps1") @editor
-
-    Write-Host "=== link-pi-roots ==="
-    $pi = @{ ConsumerRoot = $root; HarnessRel = $HarnessRel }
-    if ($DryRun) { $pi["DryRun"] = $true }
-    & (Join-Path $scripts "link-pi-roots.ps1") @pi
-
-    $stack1c = $true
+function Test-SparseActive {
+    # PS7 + EAP=Stop: non-zero exit throws before 2>$null applies.
+    try { & git -C $harness sparse-checkout list 2>$null | Out-Null }
+    catch { }
+    return ($LASTEXITCODE -eq 0)
 }
+
+# 1) Config: the only .kit.json parser is print-config --json (validates
+#    before any mutation). A stale sparse pattern may hide the selected
+#    stack's stack.json -> widen the checkout and retry once.
+$cfgText = & $py.Source $kitLayout print-config $root --harness-rel $HarnessRel --json
+if ($LASTEXITCODE -ne 0) {
+    if ((Test-Path (Join-Path $root ".kit.json")) -and (Test-SparseActive)) {
+        Write-Host "WARN: print-config failed under sparse-checkout - widening to /* and retrying"
+        if (-not $DryRun) { & git -C $harness sparse-checkout set --no-cone '/*' }
+        $cfgText = & $py.Source $kitLayout print-config $root --harness-rel $HarnessRel --json
+    }
+    if ($LASTEXITCODE -ne 0) { throw "print-config failed (.kit.json invalid)" }
+}
+
+if (-not (Test-Path (Join-Path $root ".kit.json"))) {
+    Write-Host "HINT: no .kit.json - core-only mode (stacks: [])."
+    Write-Host 'HINT: to enable a stack create e.g.:'
+    Write-Host 'HINT:   {"version": 1, "stacks": ["1c"], "source_root": "conf/", "sparse": false}'
+}
+
+$cfg = ($cfgText | Out-String) | ConvertFrom-Json
+$kitStacks = @()
+if ($null -ne $cfg.stacks) { $kitStacks = @($cfg.stacks) }
+elseif ($null -ne $cfg.effective_stacks) { $kitStacks = @($cfg.effective_stacks) }
+$kitSparse = [bool]$cfg.sparse
+
+# 2) Sparse: positive pattern (works when stacks/* are already hidden;
+#    stack.json ALWAYS stays in checkout for name validation). "*" under
+#    KIT_LEGACY needs all files -> disable sparse.
+if ($kitStacks -contains "*") {
+    if (Test-SparseActive) {
+        Write-Host "WARN: effective stacks = * (KIT_LEGACY) - sparse-checkout disable"
+        if ($DryRun) { Write-Host "WOULD: git -C $HarnessRel sparse-checkout disable" }
+        else { & git -C $harness sparse-checkout disable }
+    }
+} elseif (Test-Path (Join-Path $root ".kit.json")) {
+    if ($kitSparse) {
+        $pats = @('/*', '!/stacks/*', '/stacks/*/stack.json')
+        foreach ($s in $kitStacks) { $pats += "/stacks/$s/" }
+        if ($DryRun) {
+            Write-Host "WOULD: git -C $HarnessRel sparse-checkout set --no-cone $($pats -join ' ')"
+        } else {
+            & git -C $harness sparse-checkout set --no-cone @pats
+        }
+    } elseif (Test-SparseActive) {
+        if ($DryRun) { Write-Host "WOULD: git -C $HarnessRel sparse-checkout disable" }
+        else { & git -C $harness sparse-checkout disable }
+    }
+}
+if ($env:KIT_LEGACY -eq "1" -and $kitSparse) {
+    Write-Host 'WARN: KIT_LEGACY=1 under sparse - mode ["*"] needs all files;'
+    Write-Host "      set `"sparse`": false or run git -C $HarnessRel sparse-checkout disable"
+}
+
+# 3) apply
+$lcmd = "apply"
+if ($DryRun) { $lcmd = "plan" }
+& $py.Source $kitLayout $lcmd $root
+if ($LASTEXITCODE -ne 0) { throw "kit-layout $lcmd failed" }
+
+$stack1c = (($kitStacks -contains "*") -or ($kitStacks -contains "1c"))
+
 
 $sectionsDir = Join-Path $harness "templates\sections"
 $agentsMd = Join-Path $root "AGENTS.md"

@@ -78,7 +78,7 @@ if (Test-Path -LiteralPath $reparseLib) {
         ".pi\skills", ".pi\prompts", ".pi\extensions"
     )
     # Dynamic reparse scan - new stack kit-tools without a list edit.
-    foreach ($d in @(".cursor\skills", ".cursor\rules", ".cursor\commands", "tools")) {
+    foreach ($d in @(".agents\skills", ".agents\rules", ".agents\prompts", ".agents\subagents", ".cursor\skills", ".cursor\rules", ".cursor\commands", ".cursor\agents", "tools")) {
         $full = Join-Path $root $d
         if (Test-Path -LiteralPath $full) {
             Get-ChildItem -LiteralPath $full -Force | ForEach-Object {

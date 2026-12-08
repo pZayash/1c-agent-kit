@@ -39,13 +39,13 @@ allowed-tools:
 
 ```bash
 # Режим JSON DSL
-bash tools/sandbox/run.sh python ".cursor/skills/form-compile/scripts/form-compile.py" -JsonPath "<json>" -OutputPath "<Form.xml>"
+python ".agents/skills/form-compile/scripts/form-compile.py" -JsonPath "<json>" -OutputPath "<Form.xml>"
 
 # Режим from-object: объект и назначение берутся из пути формы
-bash tools/sandbox/run.sh python ".cursor/skills/form-compile/scripts/form-compile.py" -FromObject -OutputPath "<.../Documents/ИмяОбъекта/Forms/ФормаДокумента/Ext/Form.xml>"
+python ".agents/skills/form-compile/scripts/form-compile.py" -FromObject -OutputPath "<.../Documents/ИмяОбъекта/Forms/ФормаДокумента/Ext/Form.xml>"
 
 # Заготовка для доработки: сохранить JSON, доработать, собрать режимом JSON DSL
-bash tools/sandbox/run.sh python ".cursor/skills/form-compile/scripts/form-compile.py" -FromObject -OutputPath "<Form.xml>" -EmitDsl "<form.json>"
+python ".agents/skills/form-compile/scripts/form-compile.py" -FromObject -OutputPath "<Form.xml>" -EmitDsl "<form.json>"
 ```
 
 ## JSON DSL

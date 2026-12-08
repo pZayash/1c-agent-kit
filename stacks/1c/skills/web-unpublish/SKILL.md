@@ -35,7 +35,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/web-unpublish/scripts/web-unpublish.py" <параметры>
+python ".agents/skills/web-unpublish/scripts/web-unpublish.py" <параметры>
 ```
 
 ### Параметры скрипта
@@ -52,11 +52,11 @@ bash tools/sandbox/run.sh python ".cursor/skills/web-unpublish/scripts/web-unpub
 
 ```bash
 # Удалить одну публикацию
-bash tools/sandbox/run.sh python ".cursor/skills/web-unpublish/scripts/web-unpublish.py" -AppName "bpdemo"
+python ".agents/skills/web-unpublish/scripts/web-unpublish.py" -AppName "bpdemo"
 
 # Удалить все публикации
-bash tools/sandbox/run.sh python ".cursor/skills/web-unpublish/scripts/web-unpublish.py" -All
+python ".agents/skills/web-unpublish/scripts/web-unpublish.py" -All
 
 # С указанием пути
-bash tools/sandbox/run.sh python ".cursor/skills/web-unpublish/scripts/web-unpublish.py" -AppName "mydb" -ApachePath "C:\tools\apache24"
+python ".agents/skills/web-unpublish/scripts/web-unpublish.py" -AppName "mydb" -ApachePath "C:\tools\apache24"
 ```

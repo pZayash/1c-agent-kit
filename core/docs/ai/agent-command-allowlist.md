@@ -1,4 +1,10 @@
-# Allowlist команд агента (Cursor / Claude Code)
+# Allowlist команд агента (legacy Cursor / Claude Code)
+
+## Статус
+
+**Legacy.** Для `pi`/`dsh`/`bb`/Devin проектный `.cursor/cli.json` не используется;
+в современных consumer-окружениях его обычно удаляют вместе с выводом Cursor.
+Документ оставлен как reserve для permission-limited харнесса, не как default-практика.
 
 ## Зачем
 

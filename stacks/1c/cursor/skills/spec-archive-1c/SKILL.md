@@ -25,7 +25,7 @@ Binding-канон: [code-as-spec-1c](../../../docs/ai/code-as-spec-1c.md).
 ```bash
 mkdir -p specs/<cap>
 cp specs/changes/<name>/specs/<cap>/spec.md specs/<cap>/spec.md
-bash tools/sandbox/run.sh python tools/spec-lint/spec_lint.py render <cap>
+python tools/spec-lint/spec_lint.py render <cap>
 ```
 
 `render` пересобирает индекс Requirements из анкеров кода и **отказывает
@@ -35,7 +35,7 @@ capability ошибочен: снять маркер и синкать проз�
 **Бюджет `render`:** один вызов за раз; early stdout ожидаем сразу
 (`discovery…`). Нет stdout ~90 с → диагностика, **не** второй параллельный
 render. Тишина ~3–5 мин → стоп, fallback: ручной stub из анкеров + пометка
-в summary. Нужен `rg` в sandbox (rebuild образа). Hybrid capability
+в summary. `rg` должен быть доступен в shell. Hybrid capability
 (prose + anchors) — **не** ставить маркер render без переноса prose в
 анкеры; см. [tools/spec-lint/README.md](../../../tools/spec-lint/README.md).
 

@@ -3,7 +3,7 @@
 ## report — отчёт по версиям
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command report -InfoBasePath "C:\Bases\MyDB" -OutputFile "C:\tmp\repo.txt"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command report -InfoBasePath "C:\Bases\MyDB" -OutputFile "C:\tmp\repo.txt"
 ```
 
 | Параметр | Описание |
@@ -25,7 +25,7 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 ## dump-cfg — выгрузить версию в CF
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command dump-cfg -InfoBasePath "C:\Bases\MyDB" -OutputFile "C:\tmp\v120.cf" -Version 120
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command dump-cfg -InfoBasePath "C:\Bases\MyDB" -OutputFile "C:\tmp\v120.cf" -Version 120
 ```
 
 Без `-Version` (или при `-1`) выгружается последняя версия.

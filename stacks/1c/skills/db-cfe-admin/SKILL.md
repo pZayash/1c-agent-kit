@@ -36,7 +36,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-cfe-admin/scripts/db-cfe-admin.py" -Command <команда> <параметры>
+python ".agents/skills/db-cfe-admin/scripts/db-cfe-admin.py" -Command <команда> <параметры>
 ```
 
 ### Общие параметры

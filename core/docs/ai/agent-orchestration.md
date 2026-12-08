@@ -92,13 +92,17 @@ bb thread spawn --project <projectId> --parent-self \
 ```
 
 - `<projectId>` — из окружения треда (`BB_PROJECT_ID`) или `bb status`.
+- Родитель — **всегда оркестратор** (`--parent-self`), никогда не
+  тред-заказчик: `parentThreadId` — это канал контроля ресурса (доступ дочки
+  к общей ИБ, MCP, окружениям) и адресат уведомлений. Заказчику результат
+  уходит отчётом-сообщением (`bb thread queue/tell`), не родительством.
 - Флаги свыше этих нужны редко: `--model` — по умолчанию проекта; `--section` —
   без секции; `--visibility` — ребёнок **наследует** видимость родителя.
 - Бриф идёт **целиком в промпт** (`--prompt-file`) **плюс** дополнение о
   взаимодействии с оркестратором. Отдельный скилл
   [orchestrated-child](../../cursor/skills/orchestrated-child/SKILL.md) дочке
   копировать не нужно: overlay kit линкует `harness/core/cursor/skills/*`
-  (и `harness/stacks/<s>/cursor/skills/*`) в `.cursor/skills/` потребителя при
+  (и `harness/stacks/<s>/cursor/skills/*`) в `.agents/skills/` потребителя при
   `bootstrap-kit`.
 - Модель дочки выбирает оркестратор; оператор может выдать ему свои указания.
 

@@ -7,7 +7,7 @@ Archive a completed change: sync дельт → гейты → move в
 `specs/changes/archive/YYYY-MM-DD-<name>/`.
 
 **Компаньоны**: если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/spec-archive-<s>/SKILL.md` — прочти все такие компаньоны
+`.agents/skills/spec-archive-<s>/SKILL.md` — прочти все такие компаньоны
 до шага 1, в порядке `stacks:[]`.
 
 Инструмент: `python harness/tools/kit-spec/kit_spec.py` (далее `kit_spec`).

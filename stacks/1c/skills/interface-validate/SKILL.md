@@ -24,6 +24,6 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/interface-validate/scripts/interface-validate.py" -CIPath "Subsystems/Продажи"
-bash tools/sandbox/run.sh python ".cursor/skills/interface-validate/scripts/interface-validate.py" -CIPath "Subsystems/Продажи/Ext/CommandInterface.xml"
+python ".agents/skills/interface-validate/scripts/interface-validate.py" -CIPath "Subsystems/Продажи"
+python ".agents/skills/interface-validate/scripts/interface-validate.py" -CIPath "Subsystems/Продажи/Ext/CommandInterface.xml"
 ```

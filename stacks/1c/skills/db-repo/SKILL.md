@@ -78,7 +78,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command <подкоманда> <параметры>
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command <подкоманда> <параметры>
 ```
 
 ### Рабочий цикл
@@ -176,22 +176,22 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 
 ```bash
 # Захватить справочник вместе с подчинёнными объектами
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command lock -InfoBasePath "C:\Bases\MyDB" -Objects "Справочник.Номенклатура" -WithChildren
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command lock -InfoBasePath "C:\Bases\MyDB" -Objects "Справочник.Номенклатура" -WithChildren
 
 # Захватить корень — он нужен, чтобы добавить или удалить объект конфигурации
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command lock -InfoBasePath "C:\Bases\MyDB" -Objects "Конфигурация"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command lock -InfoBasePath "C:\Bases\MyDB" -Objects "Конфигурация"
 
 # Поместить новый объект: он уже существует, поэтому называется вместе с корнем
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command commit -InfoBasePath "C:\Bases\MyDB" -Objects "Конфигурация,Справочник.Склады" -Comment "Добавлен справочник Склады"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command commit -InfoBasePath "C:\Bases\MyDB" -Objects "Конфигурация,Справочник.Склады" -Comment "Добавлен справочник Склады"
 
 # Поместить с комментарием, оставив захват
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command commit -InfoBasePath "C:\Bases\MyDB" -Objects "Справочник.Номенклатура" -Comment "Добавлен реквизит Артикул" -KeepLocked
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command commit -InfoBasePath "C:\Bases\MyDB" -Objects "Справочник.Номенклатура" -Comment "Добавлен реквизит Артикул" -KeepLocked
 
 # Получить изменения из хранилища
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command update -InfoBasePath "C:\Bases\MyDB"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command update -InfoBasePath "C:\Bases\MyDB"
 
 # Серверная база, расширение
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command lock -InfoBaseServer "srv01" -InfoBaseRef "MyApp_Dev" -UserName "Admin" -Extension "МоёРасширение" -Objects "Справочник.Номенклатура"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command lock -InfoBaseServer "srv01" -InfoBaseRef "MyApp_Dev" -UserName "Admin" -Extension "МоёРасширение" -Objects "Справочник.Номенклатура"
 ```
 
 ## После выполнения

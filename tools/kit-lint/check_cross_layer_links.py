@@ -9,9 +9,9 @@ FAIL если:
 - относительная ссылка выходит за корень потребителя.
 
 Семантика резолва — **смонтированный потребитель** (layout.json):
-файлы `*/cursor/skills/<n>` читаются агентом как `.cursor/skills/<n>`,
-`*/cursor/{rules,commands}` → `.cursor/{rules,commands}`,
-`*/tools/<n>` → `tools/<n>`, `*/skills/<n>` (вендорные) → `.cursor/skills/<n>`.
+файлы `*/cursor/skills/<n>` читаются агентом как `.agents/skills/<n>`,
+`*/cursor/{rules,commands}` → `.agents/{rules,prompts}`,
+`*/tools/<n>` → `tools/<n>`, `*/skills/<n>` (вендорные) → `.agents/skills/<n>`.
 Немонтируемые файлы (docs/, templates/, kit-internal tools) читаются
 как `harness/<rel>`. Ссылка резолвится от смонтированного пути:
 - результат под `harness/` — цель внутри kit: проверяем существование
@@ -19,7 +19,7 @@ FAIL если:
 - результат вне `harness/` и внутри корня потребителя — цель на стороне
   потребителя (его `docs/ai`, `memory/`, `AGENTS.md`): пропускаем
   (потребитель ведёт заглушки по docs-layout);
-- результат внутри `.cursor/`, `tools/` и т.п. — транслируем обратно
+- результат внутри `.agents/`, `.cursor/` (compat), `tools/` и т.п. — транслируем обратно
   через mount-таблицу в kit-путь и проверяем существование; если
   consumer-ребёнок не из kit — это consumer-owned файл, пропускаем;
 - `..` выше корня — FAIL.
@@ -117,7 +117,7 @@ def kit_path_via_mounts(parts, mounts, kit_root: Path):
     из kit; kit_rels — все существующие кандидаты, либо первый
     кандидат, если конкретный путь внутри ребёнка не найден (missing).
     Несколько ресурсов могут монтироваться в один target
-    (.cursor/skills <- core + stacks): пробуем все кандидаты."""
+    (.agents/skills <- core + stacks): пробуем все кандидаты."""
     joined = "/".join(parts)
     candidates = []
     for src, tgt, kind in mounts:

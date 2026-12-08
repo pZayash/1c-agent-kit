@@ -28,7 +28,7 @@ allowed-tools:
 | `Force` | нет | Перезаписать существующий пакет. Без него навык откажется затирать уже собранный пакет |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/xdto-compile/scripts/xdto-compile.py" -XsdPath "<схема.xsd>" -OutputDir "<каталог-исходников>"
+python ".agents/skills/xdto-compile/scripts/xdto-compile.py" -XsdPath "<схема.xsd>" -OutputDir "<каталог-исходников>"
 ```
 
 Примеры:

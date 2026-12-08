@@ -55,7 +55,7 @@ allowed-tools:
 хостовые пути.
 
 ```bash
-SK=".cursor/skills/db-server/scripts/db-server.py"
+SK=".agents/skills/db-server/scripts/db-server.py"
 python "$SK" -Action yaml     # перегенерировать конфигурационный yaml
 python "$SK" -Action status   # pid + порты + ВЛАДЕЛЕЦ порта (наш/чужой) + hold + лок старта
 python "$SK" -Action start    # запустить и ДОЖДАТЬСЯ готовности (pid+порт+HTTP), rc=0/3

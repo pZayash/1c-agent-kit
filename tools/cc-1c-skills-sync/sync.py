@@ -2,7 +2,7 @@
 """Sync upstream cc-1c-skills into kit stacks/1c/skills/ (1c-agent-kit).
 
 Upstream clone: tools/cc-1c-skills (gitignore).
-Consumer projects link via harness/scripts/link-cc-1c-skills.
+Consumer projects lay out skills via harness/tools/kit-layout.
 
 Spec-флоу kit: specs/changes/ (kit_spec).
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -36,17 +35,6 @@ EXCLUDED_SKILLS = frozenset({
 
 # Slice 1: no web-test in kit (fork stays LOCAL at consumer)
 SKIP_SKILLS = EXCLUDED_SKILLS | frozenset({"web-test"})
-
-RX_PS = re.compile(
-    r"powershell\.exe\s+"
-    r"(?:-NoProfile\s+)?"
-    r"(?:-ExecutionPolicy\s+\S+\s+)?"
-    r"-File\s+(?P<q>[\"']?)(?P<path>[^\"\s]+?)\.ps1(?P=q)?"
-)
-RX_PY = re.compile(r"(?<![/\w])python\s+(?P<q>[\"']?)(?P<path>[^\"\s]+?)\.py(?P=q)?")
-RX_PS_FENCE = re.compile(r"```powershell\b")
-SANDBOX_PREFIX = "bash tools/sandbox/run.sh python "
-
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
     print("+", " ".join(cmd))
@@ -104,56 +92,17 @@ def build_staging(staging: Path) -> None:
     )
 
 
-def kit_py_path(py_rel: str) -> Path | None:
-    prefix = ".cursor/skills/"
-    if not py_rel.startswith(prefix):
-        return None
-    p = TARGET / py_rel[len(prefix):]
-    return p if p.is_file() else None
-
-
-def patch_sandbox_in_text(content: str) -> tuple[str, bool]:
-    changed = False
-
-    def py_to_sandbox(m: re.Match[str]) -> str:
-        nonlocal changed
-        path = m.group("path")
-        q = m.group("q") or ""
-        if path.startswith(SANDBOX_PREFIX) or "tools/sandbox/run.sh" in path:
-            return m.group(0)
-        changed = True
-        return f"{SANDBOX_PREFIX}{q}{path}.py{q}"
-
-    new = RX_PY.sub(py_to_sandbox, content)
-
-    def ps_to_sandbox(m: re.Match[str]) -> str:
-        nonlocal changed
-        path = m.group("path")
-        q = m.group("q") or ""
-        if kit_py_path(f"{path}.py") is None and not (ROOT / f"{path}.py").is_file():
-            return m.group(0)
-        py_rel = path if path.startswith(".cursor/skills/") else path
-        if not py_rel.startswith(".cursor/skills/"):
-            return m.group(0)
-        changed = True
-        return f"{SANDBOX_PREFIX}{q}{py_rel}.py{q}"
-
-    new = RX_PS.sub(ps_to_sandbox, new)
-
-    if RX_PS_FENCE.search(new) and "tools/sandbox/run.sh" in new:
-        new2, n = RX_PS_FENCE.subn("```bash", new)
-        if n:
-            changed = True
-            new = new2
-
-    return new, changed
+def patch_consumer_paths_in_text(content: str) -> tuple[str, bool]:
+    # Consumer canonical skill root is .agents; upstream emits .cursor.
+    patched = content.replace(".cursor/skills", ".agents/skills")
+    return patched, patched != content
 
 
 def patch_skill_tree(skill_dir: Path) -> int:
     n = 0
     for md in skill_dir.rglob("*.md"):
         text = md.read_text(encoding="utf-8")
-        patched, changed = patch_sandbox_in_text(text)
+        patched, changed = patch_consumer_paths_in_text(text)
         if changed:
             md.write_text(patched, encoding="utf-8")
             n += 1
@@ -211,14 +160,13 @@ def sync(dry_run: bool, skip_pull: bool) -> int:
         "upstream_repo": "https://github.com/Nikolay-Shirokov/cc-1c-skills",
         "upstream_commit": commit,
         "runtime": "python",
-        "sandbox_wrapper": "bash tools/sandbox/run.sh python",
+        "python_command_mode": "direct",
         "target": "stacks/1c/skills",
         "skills_synced": to_sync,
         "skipped_skills": sorted(SKIP_SKILLS),
     }
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"\nГотово. Манифест: {MANIFEST.relative_to(ROOT)}")
-    print(f"Патч sandbox в .md: {patched_total} файлов")
     return 0
 
 

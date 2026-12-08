@@ -3,7 +3,7 @@
   "upstream_repo": "https://github.com/Nikolay-Shirokov/cc-1c-skills",
   "upstream_commit": "4fc37e1f992057847228a69837337bd3c141c059",
   "runtime": "python",
-  "sandbox_wrapper": "bash tools/sandbox/run.sh python",
+  "python_command_mode": "direct",
   "target": "stacks/1c/skills",
   "skills_synced": [
     "cf-edit",

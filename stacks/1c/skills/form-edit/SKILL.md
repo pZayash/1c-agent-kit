@@ -21,7 +21,7 @@ allowed-tools:
 | JsonPath  | да           | Путь к JSON с описанием правок |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/form-edit/scripts/form-edit.py" -FormPath "<путь>" -JsonPath "<путь>"
+python ".agents/skills/form-edit/scripts/form-edit.py" -FormPath "<путь>" -JsonPath "<путь>"
 ```
 
 ## Что можно править

@@ -23,7 +23,7 @@ allowed-tools:
 | `OutFile` | Записать результат в файл (UTF-8 BOM) |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/subsystem-info/scripts/subsystem-info.py" -SubsystemPath "<путь>"
+python ".agents/skills/subsystem-info/scripts/subsystem-info.py" -SubsystemPath "<путь>"
 ```
 
 ## Пять режимов

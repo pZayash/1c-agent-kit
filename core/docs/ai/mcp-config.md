@@ -7,17 +7,19 @@
 общий знаменатель: Cursor и VS Code используют ту же схему (своими
 файлами), pi читает конфиг через `tools/mcp-call/mcp-call.sh`.
 
-- `.mcp.json` — **коммитится**, содержит только плейсхолдеры
+- `.mcp.json` — канонический catalog. Рекомендуемый режим для новых
+  потребителей: **коммитится** и содержит только плейсхолдеры
   `${VAR}` / `${VAR:-default}` (URL, токены).
 - Значения — в `.env` (gitignored) или окружении. Подстановку `${VAR}`
-  делают IDE-клиенты; **`mcp-call.sh` её не делает** — ему нужен literal-конфиг
-  (`.cursor/mcp.json`), см. `tools/mcp-call` (стек `1c`).
-- `.cursor/mcp.json` — legacy fallback (literal-токены, в `.gitignore`);
-  читается с warning, пока Cursor не выведен из эксплуатации.
+  делают IDE-клиенты; **`mcp-call.sh` её пока не делает**. Поэтому потребитель
+  может держать `.mcp.json` как local literal-config в `.gitignore` — так
+  устроен пилотный проект до реализации expansion в `mcp-call`.
+- `.cursor/mcp.json` — legacy fallback для старых потребителей; новые проекты
+  его не создают. Discovery: сначала `.mcp.json`, затем `.cursor/mcp.json`.
 
 ## Discovery в tools kit
 
-1. `.mcp.json` → 2. `.cursor/mcp.json` (warning).
+1. `.mcp.json` → 2. `.cursor/mcp.json` (legacy fallback).
 Сервер по умолчанию: `--server` > `MCP_DEFAULT_SERVER` > первый ключ.
 
 ## Правила
@@ -26,8 +28,8 @@
 - Новый сервис: запись в `.mcp.json` + ключи в `.env.example`
   (схема-источник) + строка в `WORKSPACE.md` потребителя (файл локальный, в kit
   шаблона нет).
-- Ротация токенов — скриптом потребителя (пример потребителя:
-  `scripts/update_mcp_tokens.py` пишет `MCP_JWT_TOKEN_*` в `.env`).
+- Ротация токенов — скриптом потребителя (пример пилота:
+  `scripts/update_mcp_tokens.py` генерирует JWT из `.env` и обновляет local `.mcp.json`).
 - Внутренние URL в kit не тащить (см. [commit-hygiene.md](commit-hygiene.md));
   `.mcp.json` живёт у потребителя.
 

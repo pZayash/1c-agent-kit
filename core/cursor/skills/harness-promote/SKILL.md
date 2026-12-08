@@ -37,10 +37,10 @@ HEAD не предок — это **diverged**, а не behind: `checkout origin
 bash harness/scripts/bootstrap-kit.sh .   # engine: print-config → sparse → apply → verify
 ```
 
-Legacy link-скрипты (без движка): `link-*-skills.sh`,
-`link-cursor-overlay.sh`, `link-kit-tools.sh` — local-манифесты по
-умолчанию `.kit/local-{skills,overlay,tools}.txt` (legacy-путь
-`tools/*-skills-sync/` читается при отсутствии новых).
+Раскладка после bump — только движок `kit-layout` через `bootstrap-kit`;
+legacy link-скрипты удалены. Local-манифесты:
+`.kit/local-{skills,overlay,tools}.txt` (legacy-путь `tools/*-skills-sync/`
+читается при отсутствии новых).
 
 **Promote vendored skills upstream (maintainer kit):**
 

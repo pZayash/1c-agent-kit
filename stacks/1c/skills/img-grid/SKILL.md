@@ -29,7 +29,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/img-grid/scripts/overlay-grid.py" "<ImagePath>" [-c 50] [-o "<OutputPath>"]
+python ".agents/skills/img-grid/scripts/overlay-grid.py" "<ImagePath>" [-c 50] [-o "<OutputPath>"]
 ```
 
 Требуется Python 3 с библиотекой Pillow (`pip install Pillow`).

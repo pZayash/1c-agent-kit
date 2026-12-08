@@ -7,17 +7,17 @@ alwaysApply: false
 # Cursor Rules Location
 
 Universal rules (kit overlay): edit `harness/core/cursor/rules/*.mdc`, then Promote.
-Consumer `.cursor/rules/<name>.mdc` is a file symlink (or copy fallback).
+Consumer `.agents/rules/<name>.mdc` is a file symlink (or copy fallback).
 
-Project-only rules: real files in consumer `.cursor/rules/` (not in kit).
+Project-only rules: real files in consumer `.agents/rules/` (not in kit).
 Do not junction the whole `rules/` directory.
 
 How to add a **consumer-local** rule:
 
-1. Place the file in PROJECT_ROOT/.cursor/rules/:
+1. Place the file in PROJECT_ROOT/.agents/rules/:
 
     ```text
-    .cursor/rules/
+    .agents/rules/
     ├── your-rule-name.mdc
     ├── another-rule.mdc
     └── ...
@@ -41,7 +41,7 @@ How to add a **consumer-local** rule:
 
 4. Never place rule files:
     - In the project root
-    - In subdirectories outside .cursor/rules
+    - In subdirectories outside .agents/rules
     - In any other location
 
 5. Cursor rules have the following structure:

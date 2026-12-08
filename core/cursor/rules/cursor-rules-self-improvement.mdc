@@ -45,7 +45,7 @@ alwaysApply: true
     where: { status: 'ACTIVE' }
   });
 
-  // Consider adding to [prisma.mdc](mdc:shipixen/.cursor/rules/prisma.mdc):
+  // Consider adding to [prisma.mdc](mdc:shipixen/.agents/rules/prisma.mdc):
   // - Standard select fields
   // - Common where conditions
   // - Performance optimization patterns
@@ -79,9 +79,9 @@ alwaysApply: true
 - Maintain links between related rules
 - Document breaking changes
 
-Follow [cursor-rules.mdc](mdc:.cursor/rules/cursor-rules.mdc) for proper rule formatting and structure.
+Follow [cursor-rules.mdc](mdc:.agents/rules/cursor-rules.mdc) for proper rule formatting and structure.
 
 Agent **behavior** friction (operator steers how the agent works) is **not**
 this rule's job — capture via «Разлад» / `/evolve note` into
 `memory/rule-friction/`, promote with `/evolve`. See skill `evolve`.
-This file only covers improving `.cursor/rules/*.mdc` from code patterns.
+This file only covers improving `.agents/rules/*.mdc` from code patterns.

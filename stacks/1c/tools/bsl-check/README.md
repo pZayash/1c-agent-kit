@@ -100,7 +100,7 @@ bash harness/stacks/1c/tools/bsl-check/update-bsl-language-server.sh --latest
 
 ```bash
 python harness/stacks/1c/tools/bsl-check/check-bsl.py --which
-bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error conf/path/Module.bsl
+python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error conf/path/Module.bsl
 ```
 
 `--help` и `--which` не запускают BSLLS. Нужен прогон по `.bsl`. В слоте

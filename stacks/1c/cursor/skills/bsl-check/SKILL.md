@@ -29,21 +29,22 @@ description: >-
 
 ## Команды (из корня репозитория)
 
-**ВАЖНО:** Всегда запускай проверку через песочницу Docker, чтобы избежать проблем с версиями Java/Python и запросами разрешений.
+Запуск прямой — `agent-sandbox` reserve/legacy, по умолчанию не нужен.
 
 После правок файлов на диске:
 
 ```bash
-bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py conf/.../Module.bsl
+python harness/stacks/1c/tools/bsl-check/check-bsl.py conf/.../Module.bsl
 ```
 
-Windows Docker: не `tools/bsl-check/…` — junction в sandbox мёртвый. Linux/слот:
+Канон на Windows-хосте — физический путь kit `harness/stacks/1c/tools/bsl-check/…`;
+junction `tools/bsl-check` в reserve-sandbox может быть мёртвым. В Linux/слоте
 `tools/bsl-check/check-bsl.py` тоже ок.
 
 Проверка текста **без записи** в дерево (stdin):
 
 ```bash
-bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py --stdin --path Module.bsl < file.bsl
+python harness/stacks/1c/tools/bsl-check/check-bsl.py --stdin --path Module.bsl < file.bsl
 ```
 
 Если известен логический путь модуля, передай его в `--path`, например
@@ -52,8 +53,8 @@ bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py 
 Первичный прогон (только ошибки), затем полный режим:
 
 ```bash
-bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error conf/Path/To/Module.bsl
-bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py conf/Path/To/Module.bsl
+python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error conf/Path/To/Module.bsl
+python harness/stacks/1c/tools/bsl-check/check-bsl.py conf/Path/To/Module.bsl
 ```
 
 По умолчанию порог для кода возврата — `Warning`; см. `--min-severity` в
@@ -89,12 +90,9 @@ bash harness/stacks/1c/tools/bsl-check/update-bsl-language-server.sh --version 1
 
 После — smoke на одном `.bsl` (не `--help` / `--which`: они BSLLS не запускают).
 
-Windows + Docker sandbox: junction `tools/bsl-check` внутри контейнера — битая
-ссылка на `/mnt/host/c/...`. Звать физический путь kit:
-
-```bash
-bash tools/sandbox/run.sh python harness/stacks/1c/tools/bsl-check/check-bsl.py --min-severity Error conf/Path/To/Module.bsl
-```
+Reserve-sandbox на Windows: junction `tools/bsl-check` внутри контейнера —
+битая ссылка на `/mnt/host/c/...`; это ещё одна причина использовать прямой
+host Python.
 
 Agent-slot: rebuild образа, linux-дерево копируется на `docker build`.
 
@@ -111,38 +109,3 @@ Agent-slot: rebuild образа, linux-дерево копируется на `
 - Параметр, меняющий поведение метода, должен читаться в теле — после правки
   проверь поиском по имени параметра (BSLLS не ловит неиспользуемый параметр;
   см. чек-лист корректности в [code-standards.md](../../../docs/ai/code-standards.md)).
-
-## Сбор кейсов для SkillOpt (opt-in)
-
-> **Пауза (2026-06):** пилот SkillOpt остановлен — **не выполнять** этот раздел:
-> не вызывать `skillopt-capture`, не задавать `SKILLOPT_SESSION_ID`.
-> Канон: [tools/skillopt-capture/README.md](../../../tools/skillopt-capture/README.md).
-
-Историческая инструкция (после снятия паузы):
-
-Если переменная окружения `SKILLOPT_SESSION_ID` задана — снимай снапшоты
-файла **до и после** правки через
-[`tools/skillopt-capture/snapshot.py`](../../../tools/skillopt-capture/snapshot.py).
-Если переменная не задана — пропусти этот раздел, обычный workflow без
-накладных расходов.
-
-```bash
-# 1. До правки
-bash tools/sandbox/run.sh python tools/skillopt-capture/snapshot.py \
-    conf/.../Module.bsl --note "before-fix"
-
-# 2. ... правишь файл, прогоняешь check-bsl, чинишь диагностики ...
-
-# 3. После правки
-bash tools/sandbox/run.sh python tools/skillopt-capture/snapshot.py \
-    conf/.../Module.bsl --note "after-fix"
-```
-
-`--session` подхватывается из `SKILLOPT_SESSION_ID` автоматически. Кейс
-эмитится только если число диагностик строго уменьшилось.
-
-Зачем: датасет для оптимизации этого SKILL.md накапливается stream-режимом
-по триггерам решения задач (см.
-[docs/ai/skillopt-датасеты.md](../../../docs/ai/skillopt-датасеты.md)),
-а не bulk-mine git-истории. Инструкции по запуску и схема кейса —
-[tools/skillopt-capture/README.md](../../../tools/skillopt-capture/README.md).

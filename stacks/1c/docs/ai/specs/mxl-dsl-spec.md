@@ -1,6 +1,6 @@
 # Спецификация MXL DSL — JSON-формат описания табличного документа
 
-Компактный JSON-формат для описания макетов табличных документов 1С (SpreadsheetDocument). Скиллы `mxl-compile` (JSON → XML) и `mxl-decompile` (XML → JSON) — в `.cursor/skills/` потребителя.
+Компактный JSON-формат для описания макетов табличных документов 1С (SpreadsheetDocument). Скиллы `mxl-compile` (JSON → XML) и `mxl-decompile` (XML → JSON) — в `.agents/skills/` потребителя.
 
 ## Пример
 

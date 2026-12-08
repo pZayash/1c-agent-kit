@@ -6,7 +6,7 @@ description: Propose a new change with all artifacts generated in one step. Use 
 Propose a new change — создать change и все артефакты за один шаг.
 
 **Компаньоны**: если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/spec-propose-<s>/SKILL.md` — прочти все такие компаньоны
+`.agents/skills/spec-propose-<s>/SKILL.md` — прочти все такие компаньоны
 до шага 1, в порядке `stacks:[]`.
 
 Инструмент: `python harness/tools/kit-spec/kit_spec.py` (далее `kit_spec`).

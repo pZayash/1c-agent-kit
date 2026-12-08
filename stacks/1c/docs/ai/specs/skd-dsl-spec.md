@@ -2,7 +2,7 @@
 
 Компактный JSON-формат для описания `DataCompositionSchema` (Template.xml).
 Компилируется скиллом `skd-compile` в XML, валидируется `skd-validate`
-(оба — в `.cursor/skills/` потребителя).
+(оба — в `.agents/skills/` потребителя).
 
 ---
 

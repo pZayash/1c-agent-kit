@@ -18,8 +18,8 @@ Resource fields:
 
 Convention synthesis (kit-stacks-hardening): every stacks/<s>/stack.json
 yields auto:<res> resources for canonical dirs —
-  cursor/skills -> .cursor/skills (child-dirs), cursor/rules ->
-  .cursor/rules (child-files), cursor/commands -> .cursor/commands
+  cursor/skills -> .agents/skills (child-dirs), cursor/rules ->
+  .agents/rules (child-files), cursor/commands -> .agents/prompts
   (child-files), tools -> tools (child-dirs); each carries stacks:[<s>]
   and the same local_manifest contract (.kit/local-overlay.txt for
   overlay-*, .kit/local-tools.txt for kit-tools-<s>). Synthesis key:
@@ -137,11 +137,11 @@ SUPPORTED_LAYOUT_VERSION = 1
 # (id_prefix, source_rel, kind, target, local_manifest).
 CANON_STACK_RESOURCES = (
     ('overlay-skills', 'cursor/skills', 'child-dirs',
-     '.cursor/skills', KIT_STATE_DIR + '/local-overlay.txt'),
+     '.agents/skills', KIT_STATE_DIR + '/local-overlay.txt'),
     ('overlay-rules', 'cursor/rules', 'child-files',
-     '.cursor/rules', KIT_STATE_DIR + '/local-overlay.txt'),
+     '.agents/rules', KIT_STATE_DIR + '/local-overlay.txt'),
     ('overlay-commands', 'cursor/commands', 'child-files',
-     '.cursor/commands', KIT_STATE_DIR + '/local-overlay.txt'),
+     '.agents/prompts', KIT_STATE_DIR + '/local-overlay.txt'),
     ('kit-tools', 'tools', 'child-dirs',
      'tools', KIT_STATE_DIR + '/local-tools.txt'),
 )
@@ -467,18 +467,18 @@ class Ctx:
 # ── consumer config (.kit.json) ───────────────────────────────────
 
 KNOWN_KIT_KEYS = {'version', 'stacks', 'source_root', 'paths', 'sparse',
-                  'options', 'layout_version', 'exclude_resources'}
+                  'options', 'layout_version', 'exclude_resources', 'features'}
 
 
 def load_kit_config(root):
     """Read <root>/.kit.json. Never raises; returns a dict:
     {version, stacks, source_root, paths, sparse, exclude_resources,
-    file, warn, raw}.
+    features, file, warn, raw}.
     raw is the parsed JSON (None when the file is absent/broken) -
     validate_kit_config() decides whether raw is usable.
     """
     cfg = {'version': 1, 'stacks': [], 'source_root': None, 'paths': {},
-           'sparse': False, 'exclude_resources': [], 'file': None,
+           'sparse': False, 'exclude_resources': [], 'features': {}, 'file': None,
            'warn': [], 'raw': None, 'broken': False}
     p = Path(root) / KIT_CONFIG_NAME
     if p.is_file():
@@ -557,6 +557,9 @@ def _kit_cfg_types_ok(raw, errors):
             return False
     if 'source_root' in raw and type(raw['source_root']) is not str:
         errors.append('.kit.json "source_root" must be a string')
+        return False
+    if 'features' in raw and not isinstance(raw['features'], dict):
+        errors.append('.kit.json "features" must be an object')
         return False
     if 'layout_version' in raw and (
             type(raw['layout_version']) is not int
@@ -842,6 +845,7 @@ def validate_kit_config(ctx, cfg):
     cfg['paths'] = raw.get('paths', {})
     cfg['sparse'] = raw.get('sparse', False)
     cfg['exclude_resources'] = list(raw.get('exclude_resources') or [])
+    cfg['features'] = raw.get('features', {})
     if os.environ.get('KIT_LEGACY') != '1':
         cfg['stacks'] = list(raw['stacks'])
         cfg['stacks_source'] = 'file'
@@ -913,6 +917,7 @@ def print_config(ctx, cfg, as_json, resources=None, all_stacks=False):
         'sparse': cfg['sparse'],
         'paths': cfg['paths'],
         'exclude_resources': sorted(cfg.get('exclude_resources') or []),
+        'features': cfg.get('features', {}),
         'harness_rel': ctx.harness_rel,
         'manifests': {'fallback': ctx.manifest_rel, 'lock': LOCK_REL},
         'resources': [resource_name(r) for r in
@@ -1093,7 +1098,7 @@ def run_alias(ctx, res):
     source = ctx.resolve(res['source'])
     target = ctx.resolve(res['target'])
     if not source.is_dir():
-        # A missing consumer-side source dir (e.g. no .cursor/skills yet)
+        # A missing consumer-side source dir (e.g. no .agents/skills yet)
         # is a plain skip; a missing kit source is a real FAIL.
         if not res['source'].startswith('harness/'):
             ctx.say('OK', f'SKIP {res["id"]} (no {res["source"]})')
@@ -1562,7 +1567,7 @@ def resolve_source(ctx, eff_resources, consumer_rel):
             if tail:
                 cand = cand / tail
         # Alias hits land on consumer paths that are themselves kit links
-        # (.agents/skills/x -> .cursor/skills/x -> harness/...): follow them
+        # (.cursor/skills/x -> .agents/skills/x -> harness/...): follow them
         # so the reported path is the real kit source.
         if is_link(cand):
             raw = read_link(cand)

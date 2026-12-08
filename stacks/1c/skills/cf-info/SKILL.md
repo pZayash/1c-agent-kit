@@ -23,7 +23,7 @@ allowed-tools:
 | `OutFile` | Записать результат в файл (UTF-8 BOM) |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/cf-info/scripts/cf-info.py" -ConfigPath "<путь>"
+python ".agents/skills/cf-info/scripts/cf-info.py" -ConfigPath "<путь>"
 ```
 
 ## Три режима

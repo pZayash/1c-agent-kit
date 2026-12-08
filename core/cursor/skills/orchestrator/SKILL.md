@@ -45,7 +45,7 @@ runtime, правку
 иначе ты сам).
 
 Если для стека `<s>` из `.kit.json stacks[]` существует
-`.cursor/skills/orchestrator-<s>/SKILL.md` — прочти все такие
+`.agents/skills/orchestrator-<s>/SKILL.md` — прочти все такие
 компаньоны до шага 1, в порядке `stacks:[]`.
 
 ## Цикл

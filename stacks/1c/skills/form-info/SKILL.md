@@ -15,7 +15,7 @@ allowed-tools:
 ## Команда
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/form-info/scripts/form-info.py" -FormPath "<путь к Form.xml>"
+python ".agents/skills/form-info/scripts/form-info.py" -FormPath "<путь к Form.xml>"
 ```
 
 ## Параметры

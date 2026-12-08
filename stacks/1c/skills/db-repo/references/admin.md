@@ -3,7 +3,7 @@
 ## create — создать хранилище
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command create -InfoBasePath "C:\Bases\MyDB" -RepositoryPath "C:\Repo\MyApp" -RepositoryUser "Admin" -RepositoryPassword "…"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command create -InfoBasePath "C:\Bases\MyDB" -RepositoryPath "C:\Repo\MyApp" -RepositoryUser "Admin" -RepositoryPassword "…"
 ```
 
 | Параметр | Описание |
@@ -22,7 +22,7 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 ## add-user — создать пользователя
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command add-user -InfoBasePath "C:\Bases\MyDB" -NewUser "Ivanov" -NewUserPassword "…" -Rights LockObjects
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command add-user -InfoBasePath "C:\Bases\MyDB" -NewUser "Ivanov" -NewUserPassword "…" -Rights LockObjects
 ```
 
 | Право | Что даёт |
@@ -38,7 +38,7 @@ bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Co
 ## copy-users — скопировать пользователей из другого хранилища
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/db-repo/scripts/db-repo.py" -Command copy-users -InfoBasePath "C:\Bases\MyDB" -SourcePath "\\srv01\repo\Other" -SourceUser "Admin" -SourcePassword "…"
+python ".agents/skills/db-repo/scripts/db-repo.py" -Command copy-users -InfoBasePath "C:\Bases\MyDB" -SourcePath "\\srv01\repo\Other" -SourceUser "Admin" -SourcePassword "…"
 ```
 
 `-SourcePath`, `-SourceUser`, `-SourcePassword` описывают хранилище-**источник**. Удалённые пользователи

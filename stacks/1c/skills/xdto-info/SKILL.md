@@ -29,7 +29,7 @@ allowed-tools:
 | `OutFile` | нет | Записать результат в файл (UTF-8 BOM) |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/xdto-info/scripts/xdto-info.py" -PackagePath "<путь>"
+python ".agents/skills/xdto-info/scripts/xdto-info.py" -PackagePath "<путь>"
 ```
 
 ## Что показывает

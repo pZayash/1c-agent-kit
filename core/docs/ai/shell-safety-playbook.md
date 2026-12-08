@@ -16,12 +16,9 @@ Allowlist (автоподтверждение команд): [agent-command-allo
 - Для `pnpm`, `npm`, `npx` не использовать `rtk`.
 - Команда вне `rtk` с неизвестно большим выводом — byte-cap (`head -c` /
   `tail -c`), не лимит строк. См. § Byte-cap.
-- **Python:** не вызывать `python`, `python3`, `py`, `pip` на хосте — только
-  `bash tools/sandbox/run.sh python …` / `… pip …` — **обязательно**
-  ([sandbox.md](sandbox.md), раздел «Почему так»).
-- **`run.sh` не в цепочке:** не клеить `&&` / `;` с другими командами на хосте —
-  allowlist снова спросит approve. Отдельные Shell-вызовы или
-  `run.sh bash -c '…'` ([sandbox.md](sandbox.md)).
+- **Python:** на хосте вызывать напрямую (`python`, `python3`, `pip`).
+  `agent-sandbox` — reserve/legacy только для permission-limited харнесса
+  ([sandbox.md](sandbox.md)).
 
 ## Поддерживаемые `rtk` команды
 
@@ -154,7 +151,7 @@ python3 tools/bsl-check/check-bsl.py conf/CommonModules/яя_/Ext/Module.bsl
 Правильно:
 
 ```bash
-bash tools/sandbox/run.sh python tools/bsl-check/check-bsl.py conf/CommonModules/яя_/Ext/Module.bsl
+python tools/bsl-check/check-bsl.py conf/CommonModules/яя_/Ext/Module.bsl
 ```
 
 ## Мини-чеклист перед shell-вызовом
@@ -165,8 +162,7 @@ bash tools/sandbox/run.sh python tools/bsl-check/check-bsl.py conf/CommonModules
 - Для поддерживаемой команды добавлен `rtk`.
 - Для `npm/pnpm/npx` `rtk` не используется.
 - Нет `rtk` и вывод может быть большим → `| head -c 4000` (не `head -n`).
-- Python/pip — только через `bash tools/sandbox/run.sh`, не `python3` на хосте.
-- Нет `run.sh … && …` / `;` с другими командами на хосте.
+- Python/pip на хосте — напрямую, без `tools/sandbox/run.sh`.
 - Кодировка PowerShell учтена, если используется PowerShell.
 - Команда не разрушительная или есть явное разрешение.
 - Для долгой команды выставлен корректный `block_until_ms`.

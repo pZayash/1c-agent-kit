@@ -23,7 +23,7 @@ allowed-tools:
 | `OutFile` | Записать результат в файл (UTF-8 BOM) |
 
 ```bash
-bash tools/sandbox/run.sh python ".cursor/skills/meta-info/scripts/meta-info.py" -ObjectPath "<путь>"
+python ".agents/skills/meta-info/scripts/meta-info.py" -ObjectPath "<путь>"
 ```
 
 ## Три режима

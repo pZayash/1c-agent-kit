@@ -26,8 +26,7 @@ description: >-
 - Исходный код — `.bsl`; оболочку `.xml` общего модуля делает исполнитель.
 - Стандарты проекта: префикс `яя_`, локалы с малой буквы, параметры `п-`,
   комментарий модификации по `MODIFICATION_COMMENT_TEMPLATE`, doc-комментарии.
-- Статический чек — `bsl-check` ([bsl-check](../bsl-check/SKILL.md)) через
-  `bash tools/sandbox/run.sh` до **OK**.
+- Статический чек — `bsl-check` ([bsl-check](../bsl-check/SKILL.md)) напрямую до **OK**.
 
 ## Executor-task — 1С-детали
 
