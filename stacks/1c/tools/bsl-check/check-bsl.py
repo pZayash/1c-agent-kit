@@ -28,7 +28,8 @@ def consumer_root(start: Path) -> Path:
     try:
         out = subprocess.check_output(
             ["git", "rev-parse", "--show-toplevel"],
-            cwd=Path.cwd(), text=True, stderr=subprocess.DEVNULL,
+            cwd=Path.cwd(), text=True, encoding="utf-8", errors="replace",
+            stderr=subprocess.DEVNULL,
         ).strip()
         if out:
             return Path(out).resolve()
