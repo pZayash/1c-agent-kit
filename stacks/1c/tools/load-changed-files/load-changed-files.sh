@@ -1331,18 +1331,71 @@ run_load_guards() {
     guard_forbidden_conf_paths
 }
 
+# ── Python: isolated-режим (`-P`/`-E`) и каталог скрипта в sys.path ───────────
+# У `python` из окружения bb-харнесса рядом с `python.exe` лежит `python312._pth`
+# (C:\bb-tools\python\3.12.10). Наличие `._pth` включает isolated-режим:
+# `sys.flags.safe_path=True` (как `-P`) и `sys.flags.ignore_environment=1`
+# (как `-E`). Под `-P` каталог скрипта НЕ добавляется в sys.path, `PYTHONPATH`
+# игнорируется — и любой инструмент, импортирующий СОСЕДНИЙ модуль
+# (`tools/metadata-xml-lint/check.py` → `loadconfig_xml`), падает
+# ModuleNotFoundError. Опаснее всего то, что код возврата 1 неотличим от
+# «есть [ERROR]-находки»: preflight линтера останавливал загрузку сообщением
+# «XML метаданных не в формате дампа», и её гоняли с обходом --no-xml-lint.
+#
+# Лечение: если интерпретатор стартует с safe_path, запускаем `.py` через runpy,
+# явно положив sys.path[0] = каталог скрипта — ровно то, что делает штатный
+# `python script.py` на обычном CPython. На обычном CPython (safe_path=False)
+# поведение не меняется вовсе: та же команда без обёртки.
+_PY_CMD=()
+_PY_SAFE_PATH=""
+_py_resolve() {
+    [[ ${#_PY_CMD[@]} -gt 0 ]] && return 0
+    if command -v python >/dev/null 2>&1; then
+        _PY_CMD=(python)
+    elif command -v python3 >/dev/null 2>&1; then
+        _PY_CMD=(python3)
+    elif command -v py >/dev/null 2>&1; then
+        _PY_CMD=(py -3)
+    else
+        return 1
+    fi
+}
+
+# true, если интерпретатор стартует с safe_path (`-P`); определяем один раз.
+_py_isolated() {
+    _py_resolve || return 1
+    if [[ -z "$_PY_SAFE_PATH" ]]; then
+        _PY_SAFE_PATH=$("${_PY_CMD[@]}" -c 'import sys; sys.stdout.write("1" if sys.flags.safe_path else "0")' 2>/dev/null) || _PY_SAFE_PATH=0
+        [[ "$_PY_SAFE_PATH" == "1" ]] || _PY_SAFE_PATH=0
+    fi
+    [[ "$_PY_SAFE_PATH" == "1" ]]
+}
+
+# _py_run <аргументы python…>; первый аргумент — существующий `.py` → с P-совместимостью.
+_py_run() {
+    _py_resolve || return 127
+    if [[ $# -gt 0 && "$1" == *.py && -f "$1" ]] && _py_isolated; then
+        local _script="$1"
+        shift
+        "${_PY_CMD[@]}" -c '
+import os, runpy, sys
+_path = os.path.abspath(sys.argv[1])
+sys.path.insert(0, os.path.dirname(_path))
+sys.argv = [_path] + sys.argv[2:]
+runpy.run_path(_path, run_name="__main__")
+' "$_script" "$@"
+    else
+        "${_PY_CMD[@]}" "$@"
+    fi
+}
+
 # Запуск Python с fallback на py -3
 run_python() {
-    if command -v python >/dev/null 2>&1; then
-        python "$@"
-    elif command -v python3 >/dev/null 2>&1; then
-        python3 "$@"
-    elif command -v py >/dev/null 2>&1; then
-        py -3 "$@"
-    else
+    if ! _py_resolve; then
         log "ERROR" "Не найден Python (python, python3 или py -3). Установите Python и повторите попытку"
         exit 1
     fi
+    _py_run "$@"
 }
 
 # Мягкий запуск Python для необязательных проверок: нет интерпретатора → код 4 и
@@ -1354,16 +1407,11 @@ LINT_NO_PYTHON_CODE=4
 # stdout питона уходит в cp1251/legacy-кодировку консоли и в лог попадает
 # мохнатый мусор вместо «[ERROR] child-объект Template определён inline».
 run_python_soft() {
-    if command -v python >/dev/null 2>&1; then
-        PYTHONIOENCODING=utf-8 python "$@"
-    elif command -v python3 >/dev/null 2>&1; then
-        PYTHONIOENCODING=utf-8 python3 "$@"
-    elif command -v py >/dev/null 2>&1; then
-        PYTHONIOENCODING=utf-8 py -3 "$@"
-    else
+    if ! _py_resolve; then
         printf '%s\n' "нет интерпретатора Python (python/python3/py -3)"
         return $LINT_NO_PYTHON_CODE
     fi
+    PYTHONIOENCODING=utf-8 _py_run "$@"
 }
 
 # ── Журнал загрузок: .tmp/load-history.jsonl (append-only, JSONL) ───────────
