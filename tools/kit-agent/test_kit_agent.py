@@ -206,5 +206,37 @@ class CheckIndexTest(unittest.TestCase):
         self.assertEqual(rc, 0)
 
 
+class CheckCommandCdPrefixTest(unittest.TestCase):
+    """cd/git -C ломают allowlist харнесса — guard должен шуметь warn."""
+
+    def run_check(self, cmd):
+        args = argparse.Namespace(command=cmd)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = ka.cmd_check_command(args)
+        return rc, buf.getvalue()
+
+    def test_git_dash_c_warns(self):
+        rc, out = self.run_check("git -C harness log -1 --format='%h %s'")
+        self.assertEqual(rc, 0)  # warn, not block
+        self.assertIn('cd-prefix-allowlist', out)
+
+    def test_cd_prefix_warns(self):
+        for cmd in ('cd tools/x && python y.py', 'ls | cd conf',
+                    'echo a; cd conf/; ls'):
+            rc, out = self.run_check(cmd)
+            self.assertEqual(rc, 0, cmd)
+            self.assertIn('cd-prefix-allowlist', out, cmd)
+
+    def test_plain_commands_silent(self):
+        for cmd in ('git status --short --branch', 'ls conf/Catalogs/',
+                    'python -c "print(\'cd x\')"',
+                    'git commit -m "docs: cd prefix rule"',
+                    'rg -n cd conf/ | head'):
+            rc, out = self.run_check(cmd)
+            self.assertEqual(rc, 0, cmd)
+            self.assertNotIn('cd-prefix-allowlist', out, cmd)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

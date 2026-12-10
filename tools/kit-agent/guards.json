@@ -38,6 +38,12 @@
       "message": "kit-layout/bootstrap-kit меняют раскладку ссылок и namespace-зависимы. В Linux-sandbox (Docker/WSL) над Windows-деревом это no-op или ERROR FOREIGN-NS. Запускай на хосте: python harness/tools/kit-layout/kit_layout.py … / bash harness/scripts/bootstrap-kit.sh .; через sandbox — только остальные python-скрипты. Дока: harness/core/docs/ai/sandbox.md."
     },
     {
+      "id": "cd-prefix-allowlist",
+      "match": "(?:^|[;&|]\\s*)cd\\s+\\S|\\bgit\\s+-C\\b",
+      "action": "warn",
+      "message": "cd <путь> и git -C <путь> ломают матчинг allowlist харнесса (строка правила не совпадает) — cwd уже корень чекаута, путь передавай аргументом: git status, ls conf/, grep x conf/. Если такую форму дал бриф или пример в доке — перепиши без cd. Дока: harness/core/docs/ai/kit-host-deps.md."
+    },
+    {
       "id": "rm-junction-roots",
       "match": "\\brm\\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)[a-zA-Z]*\\s+[^|;&\\n]*(\\.cursor|\\.pi|\\.agents|\\.claude)(/|\\s|$)",
       "action": "warn",
