@@ -4,12 +4,13 @@
 # Nothing on disk is modified: stale-link detection reuses link scripts in DRY_RUN.
 #
 # Usage:
-#   bash harness/scripts/kit-doctor.sh [--online] [ConsumerRoot]
+#   bash harness/scripts/kit-doctor.sh [--online] [--summary] [ConsumerRoot]
 # Env:
 #   HARNESS_REL=harness
 #   SKIP_DEPS=1         - skip host deps check
 #   KIT_DOCTOR_ONLINE=1 - same as --online: freshness checks hit the network
 #                       (PyPI/GitHub/ls-remote; timeouts inside the checker)
+#   KIT_DOCTOR_SUMMARY=1 - same as --summary: только проблемы и счётчики
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,10 +18,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/_link-common.sh"
 
 ONLINE=0
+SUMMARY="${KIT_DOCTOR_SUMMARY:-0}"
 CONSUMER_ROOT="."
 for arg in "$@"; do
   case "$arg" in
     --online) ONLINE=1 ;;
+    --summary) SUMMARY=1 ;;
     -*) ;;  # неизвестные флаги игнорируем
     *) CONSUMER_ROOT="$arg" ;;
   esac
@@ -32,6 +35,7 @@ if kit_is_windows; then
   args=(-ConsumerRoot "$(cd "$CONSUMER_ROOT" && pwd)" -HarnessRel "$HARNESS_REL")
   [[ "${SKIP_DEPS:-0}" == "1" ]] && args+=(-SkipDeps)
   [[ "$ONLINE" == "1" ]] && args+=(-Online)
+  [[ "$SUMMARY" == "1" ]] && args+=(-Summary)
   ps_exe="$(kit_powershell)" || { echo "ERROR: PowerShell не найден (Windows-ветка kit идёт через .ps1)" >&2; exit 1; }
   exec "$ps_exe" -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT_DIR/kit-doctor.ps1" "${args[@]}"
 fi
@@ -53,10 +57,14 @@ EOS
 fi
 
 FAIL=0
-ok()   { echo "[OK]   $*"; }
-warn() { echo "[WARN] $*"; }
+OKN=0
+WARN_N=0
+ok()   { OKN=$((OKN+1)); [[ "$SUMMARY" == "1" ]] || echo "[OK]   $*"; }
+warn() { WARN_N=$((WARN_N+1)); echo "[WARN] $*"; }
 bad()  { echo "[FAIL] $*"; FAIL=1; }
-info() { echo "[INFO] $*"; }
+info() { [[ "$SUMMARY" == "1" ]] || echo "[INFO] $*"; }
+# cap N - детальные списки под WARN/FAIL: в --summary только первые 3 строки
+cap()  { if [[ "$SUMMARY" == "1" ]]; then head -n 3; else head -n "${1:-15}"; fi; }
 
 PY="$(command -v python || command -v python3 || true)"
 KIT_LAYOUT="$HARNESS_ROOT/tools/kit-layout/kit_layout.py"
@@ -67,7 +75,16 @@ echo "=== kit-doctor: $CONSUMER_ROOT ==="
 # Конфиг потребителя — только через движок (единственный парсер .kit.json).
 if [[ -n "$PY" && -f "$KIT_LAYOUT" ]]; then
   if cfg="$(kit_print_config_json "$CONSUMER_ROOT" "$HARNESS_REL" 2>/dev/null)"; then
-    printf '%s\n' "$cfg" | "$PY" -m json.tool | sed 's/^/  /'
+    if [[ "$SUMMARY" == "1" ]]; then
+      # в --summary конфиг — одна строка (pretty-print .kit.json жрёт ~2 КБ)
+      printf '%s' "$cfg" | "$PY" -c 'import json,sys
+c=json.load(sys.stdin)
+s=c.get("stacks")
+if s is None: s=c.get("effective_stacks") or []
+print("  config: stacks=%s resources=%d warnings=%d" % ("*" if s=="*" else " ".join(map(str,s)) or "-", len(c.get("resources") or []), len(c.get("warnings") or [])))'
+    else
+      printf '%s\n' "$cfg" | "$PY" -m json.tool | sed 's/^/  /'
+    fi
     KIT_STACKS="$("$PY" -c 'import json,sys
 c=json.loads(sys.stdin.read())
 s=c.get("stacks")
@@ -93,7 +110,7 @@ if [[ -n "$foreign_out" ]]; then
   else
     bad "foreign namespace: $n kit link(s) point outside $CONSUMER_ROOT (moved tree / another OS)"
   fi
-  printf '%s\n' "$foreign_out" | head -3 | sed 's/^/       /'
+  printf '%s\n' "$foreign_out" | cap 3 | sed 's/^/       /'
   info "run on the host (Git Bash / PowerShell), not through tools/sandbox/run.sh"
 fi
 
@@ -179,13 +196,14 @@ if [[ -e "$HARNESS_ROOT" ]]; then
       pending="$(grep -cE 'WOULD|PENDING|PRUNE|REMOVE|REPLACE|stale|drift|orphan|fallback' "$plog" || true)"
       if [[ "$pending" -gt 0 ]]; then
         warn "layout pending actions ($pending) — run bootstrap-kit:"
-        grep -E 'WOULD|PENDING|PRUNE|REMOVE|REPLACE|stale|drift|orphan|fallback' "$plog" | head -15 | sed 's/^/       /'
+        grep -E 'WOULD|PENDING|PRUNE|REMOVE|REPLACE|stale|drift|orphan|fallback' "$plog" | cap 10 | sed 's/^/       /'
+        echo "       -> исправить: bash $HARNESS_REL/scripts/bootstrap-kit.sh ."
       else
         ok "layout in sync (plan: no pending actions)"
       fi
     else
       bad "kit_layout plan failed:"
-      sed 's/^/       /' "$plog" | head -20
+      sed 's/^/       /' "$plog" | cap 20
     fi
     rm -f "$plog"
   fi
@@ -260,7 +278,7 @@ if [[ -e "$HARNESS_ROOT" ]]; then
         ok "kit-lint ${chk%.py}"
       else
         warn "kit-lint ${chk%.py}:"
-        sed 's/^/       /' "$clog" | head -15
+        sed 's/^/       /' "$clog" | cap 10
       fi
       rm -f "$clog"
     done
@@ -276,7 +294,7 @@ if [[ -e "$HARNESS_ROOT" ]]; then
       ok "no kit links tracked in consumer index"
     else
       warn "kit links tracked as blobs (git follows junction; run bootstrap-kit to untrack):"
-      sed 's/^/       /' "$tklog" | head -20
+      sed 's/^/       /' "$tklog" | cap 20
     fi
     rm -f "$tklog"
   fi
@@ -300,7 +318,7 @@ if [[ -e "$HARNESS_ROOT" ]]; then
     if [[ -n "$overlap" ]]; then
       on="$(grep -c . <<<"$overlap")"
       info "$on hand-written .gitignore line(s) also covered by the kit-managed block (harmless; consumer line wins when kit is absent):"
-      grep . <<<"$overlap" | head -5 | sed 's/^/       /'
+      grep . <<<"$overlap" | cap 5 | sed 's/^/       /'
     fi
   fi
 
@@ -348,23 +366,27 @@ if [[ -e "$HARNESS_ROOT" ]]; then
       vrc=$?
       if grep -q '^WARN' "$vlog" 2>/dev/null; then
         warn "spec validate warns:"
-        grep '^WARN' "$vlog" | head -10 | sed 's/^/       /'
+        grep '^WARN' "$vlog" | cap 10 | sed 's/^/       /'
       fi
       if [[ $vrc -eq 0 ]]; then
         ok "spec validate (active changes)"
       else
         warn "spec validate issues:"
-        grep -v '^WARN' "$vlog" | sed 's/^/       /' | head -15
+        grep -v '^WARN' "$vlog" | sed 's/^/       /' | cap 10
       fi
       "$PY" "$KIT_SPEC" validate --archive --root "$CONSUMER_ROOT" >"$vlog" 2>&1 || true
       if grep -q '^WARN archive/' "$vlog" 2>/dev/null; then
         warn "spec archive: открытые чекбоксы в архиве:"
-        grep '^WARN archive/' "$vlog" | head -10 | sed 's/^/       /'
+        grep '^WARN archive/' "$vlog" | cap 5 | sed 's/^/       /'
       fi
       rm -f "$vlog"
     fi
   fi
 fi
 
-echo "=== kit-doctor: $([ "$FAIL" -eq 0 ] && echo PASS || echo FAIL) ==="
+if [[ "$SUMMARY" == "1" ]]; then
+  echo "=== kit-doctor: $([ "$FAIL" -eq 0 ] && echo PASS || echo FAIL) ($OKN ok, $WARN_N warn) ==="
+else
+  echo "=== kit-doctor: $([ "$FAIL" -eq 0 ] && echo PASS || echo FAIL) ==="
+fi
 exit "$FAIL"

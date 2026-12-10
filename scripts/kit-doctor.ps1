@@ -15,17 +15,25 @@ param(
     [switch]$SkipDeps,
 
     # Network for freshness checks (PyPI/GitHub/ls-remote; timeouts inside the checker)
-    [switch]$Online
+    [switch]$Online,
+
+    # Only problems + counters: no [OK]/[INFO] lines, config on one line,
+    # detail lists capped at 3 lines (token-lean first look)
+    [switch]$Summary
 )
 
 $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $script:Failed = $false
-function Write-Ok([string]$m)   { Write-Host "[OK]   $m" }
-function Write-WarnX([string]$m){ Write-Host "[WARN] $m" }
+$script:OkCount = 0
+$script:WarnCount = 0
+function Write-Ok([string]$m)   { $script:OkCount++; if (-not $Summary) { Write-Host "[OK]   $m" } }
+function Write-WarnX([string]$m){ $script:WarnCount++; Write-Host "[WARN] $m" }
 function Write-Bad([string]$m)  { Write-Host "[FAIL] $m"; $script:Failed = $true }
-function Write-Info([string]$m) { Write-Host "[INFO] $m" }
+function Write-Info([string]$m) { if (-not $Summary) { Write-Host "[INFO] $m" } }
+function Get-CapCount([int]$n) { if ($Summary -and $n -gt 3) { return 3 } 
+ return $n }
 
 $root = (Resolve-Path $ConsumerRoot).Path
 $harness = Join-Path $root $HarnessRel
@@ -54,12 +62,19 @@ Write-Host "=== kit-doctor: $root ==="
 if ($py -and (Test-Path -LiteralPath $kitLayout)) {
     $cfgText = & $py.Source $kitLayout print-config $root --harness-rel $HarnessRel --json 2>$null
     if ($LASTEXITCODE -eq 0) {
-        ($cfgText | Out-String).Trim() -split "`n" | ForEach-Object { Write-Host "  $_" }
-        try {
-            $cfg = ($cfgText | Out-String) | ConvertFrom-Json
-            if ($null -ne $cfg.stacks) { $kitStacks = @($cfg.stacks) }
-            elseif ($null -ne $cfg.effective_stacks) { $kitStacks = @($cfg.effective_stacks) }
-        } catch { }
+        $cfgObj = $null
+        try { $cfgObj = ($cfgText | Out-String) | ConvertFrom-Json } catch { }
+        if ($null -ne $cfgObj) {
+            if ($null -ne $cfgObj.stacks) { $kitStacks = @($cfgObj.stacks) }
+            elseif ($null -ne $cfgObj.effective_stacks) { $kitStacks = @($cfgObj.effective_stacks) }
+        }
+        if ($Summary -and $null -ne $cfgObj) {
+            # Summary: config on one line (pretty .kit.json costs ~2 KB)
+            $st = if ($kitStacks.Count -gt 0) { $kitStacks -join ' ' } else { '-' }
+            Write-Host "  config: stacks=$st resources=$(@($cfgObj.resources).Count) warnings=$(@($cfgObj.warnings).Count)"
+        } else {
+            ($cfgText | Out-String).Trim() -split "`n" | ForEach-Object { Write-Host "  $_" }
+        }
     } else {
         Write-WarnX "print-config failed"
     }
@@ -98,7 +113,7 @@ if (Test-Path -LiteralPath $reparseLib) {
     if ($foreignLinks.Count -gt 0) {
         $foreignNs = 1
         Write-Bad "foreign namespace: $($foreignLinks.Count) kit link(s) point outside $root (moved tree / another OS)"
-        $foreignLinks | Select-Object -First 3 | ForEach-Object { Write-Host "       $_" }
+        $foreignLinks | Select-Object -First (Get-CapCount 3) | ForEach-Object { Write-Host "       $_" }
         Write-Info "run on the host that created the layout (Git Bash / PowerShell)"
     }
 }
@@ -108,7 +123,7 @@ if (-not (Test-Path -LiteralPath $harness)) {
     Write-Bad "missing $HarnessRel/ (git submodule update --init?)"
 } else {
     $mode = (& git -C $root ls-files -s -- $HarnessRel 2>$null |
-             ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1)
+             ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First (Get-CapCount 1))
     if ($mode -eq "160000") {
         Write-Ok "$HarnessRel is gitlink 160000"
     } elseif (-not $mode) {
@@ -137,7 +152,7 @@ if (Test-Path -LiteralPath $harness) {
     }
 
     # 2b. gitlink vs HEAD drift (' M harness')
-    $recorded = (& git -C $root ls-files -s -- $HarnessRel 2>$null | ForEach-Object { ($_ -split '\s+')[1] } | Select-Object -First 1)
+    $recorded = (& git -C $root ls-files -s -- $HarnessRel 2>$null | ForEach-Object { ($_ -split '\s+')[1] } | Select-Object -First (Get-CapCount 1))
     $full = (& git -C $harness rev-parse HEAD 2>$null)
     if ($recorded -and $full) {
         if ($recorded -ne $full) {
@@ -191,13 +206,14 @@ if (Test-Path -LiteralPath $harness) {
             $pending = @($pOut | Select-String -CaseSensitive 'WOULD|PENDING|PRUNE|REMOVE|REPLACE|stale|drift|orphan|fallback')
             if ($pending.Count -gt 0) {
                 Write-WarnX "layout pending actions ($($pending.Count)) - run bootstrap-kit:"
-                $pending | Select-Object -First 15 | ForEach-Object { Write-Host "       $($_.Line)" }
+                $pending | Select-Object -First (Get-CapCount 10) | ForEach-Object { Write-Host "       $($_.Line)" }
+                Write-Host "       -> fix: bash $HarnessRel/scripts/bootstrap-kit.sh ."
             } else {
                 Write-Ok "layout in sync (plan: no pending actions)"
             }
         } else {
             Write-Bad "kit_layout plan failed:"
-            $pOut | Select-Object -First 20 | ForEach-Object { Write-Host "       $_" }
+            $pOut | Select-Object -First (Get-CapCount 20) | ForEach-Object { Write-Host "       $_" }
         }
     }
 
@@ -281,7 +297,7 @@ if (Test-Path -LiteralPath $harness) {
                 Write-Ok "kit-lint $($chk -replace '\.py$','')"
             } else {
                 Write-WarnX "kit-lint $($chk -replace '\.py$',''):"
-                $cOut | Select-Object -First 15 | ForEach-Object { Write-Host "       $_" }
+                $cOut | Select-Object -First (Get-CapCount 15) | ForEach-Object { Write-Host "       $_" }
             }
         }
     }
@@ -295,7 +311,7 @@ if (Test-Path -LiteralPath $harness) {
             Write-Ok "no kit links tracked in consumer index"
         } else {
             Write-WarnX "kit links tracked as blobs (git follows junction; run bootstrap-kit to untrack):"
-            $tkOut | Select-Object -First 20 | ForEach-Object { Write-Host "       $_" }
+            $tkOut | Select-Object -First (Get-CapCount 20) | ForEach-Object { Write-Host "       $_" }
         }
     }
 
@@ -318,7 +334,7 @@ if (Test-Path -LiteralPath $harness) {
         $overlap = @($handKeys.Keys | Where-Object { $managedKeys.ContainsKey($_) } | Sort-Object)
         if ($overlap.Count -gt 0) {
             Write-Info "$($overlap.Count) hand-written .gitignore line(s) also covered by the kit-managed block (harmless; consumer line wins when kit is absent):"
-            $overlap | Select-Object -First 5 | ForEach-Object { Write-Host "       $_" }
+            $overlap | Select-Object -First (Get-CapCount 5) | ForEach-Object { Write-Host "       $_" }
         }
     }
 
@@ -371,28 +387,30 @@ if (Test-Path -LiteralPath $harness) {
             $vWarn = @($vOut | Where-Object { "$_" -like 'WARN*' })
             if ($vWarn.Count -gt 0) {
                 Write-WarnX "spec validate warns:"
-                $vWarn | Select-Object -First 10 | ForEach-Object { Write-Host "       $_" }
+                $vWarn | Select-Object -First (Get-CapCount 10) | ForEach-Object { Write-Host "       $_" }
             }
             if ($LASTEXITCODE -eq 0) {
                 Write-Ok "spec validate (active changes)"
             } else {
                 Write-WarnX "spec validate issues:"
                 $vOut | Where-Object { "$_" -notlike 'WARN*' } |
-                    Select-Object -First 15 | ForEach-Object { Write-Host "       $_" }
+                    Select-Object -First (Get-CapCount 15) | ForEach-Object { Write-Host "       $_" }
             }
             $vOut = & $py.Source $kitSpec validate --archive --root $root 2>&1
             $vWarn = @($vOut | Where-Object { "$_" -like 'WARN archive/*' })
             if ($vWarn.Count -gt 0) {
                 Write-WarnX "spec archive: open checkboxes in archive:"
-                $vWarn | Select-Object -First 10 | ForEach-Object { Write-Host "       $_" }
+                $vWarn | Select-Object -First (Get-CapCount 10) | ForEach-Object { Write-Host "       $_" }
             }
         }
     }
 }
 
 if ($script:Failed) {
-    Write-Host "=== kit-doctor: FAIL ==="
+    if ($Summary) { Write-Host "=== kit-doctor: FAIL ($($script:OkCount) ok, $($script:WarnCount) warn) ===" }
+    else { Write-Host "=== kit-doctor: FAIL ===" }
     exit 1
 }
-Write-Host "=== kit-doctor: PASS ==="
+if ($Summary) { Write-Host "=== kit-doctor: PASS ($($script:OkCount) ok, $($script:WarnCount) warn) ===" }
+else { Write-Host "=== kit-doctor: PASS ===" }
 exit 0
