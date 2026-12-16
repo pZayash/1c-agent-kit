@@ -202,6 +202,34 @@ class TestWriteLoad(unittest.TestCase):
             )
         self.assertIn("scope", str(ctx.exception).lower())
 
+    def test_load_rejects_malformed_diagnostic_entries(self):
+        cases = {
+            "non_object": [None],
+            "bad_line": [diag(line="abc")],
+            "bool_line": [diag(line=True)],
+            "absolute_path": [diag(path="C:/x/Module.bsl")],
+            "missing_message": [
+                {key: value for key, value in diag().items() if key != "message"}
+            ],
+        }
+        for name, diagnostics in cases.items():
+            with self.subTest(name=name):
+                self._write([])
+                data = json.loads(self.file.read_text(encoding="utf-8"))
+                data["diagnostics"] = diagnostics
+                self.file.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaises(bd.BaselineError):
+                    bd.load_baseline(
+                        self.file, expected_tool="demo", tool_version="1.0",
+                        config=CONFIG, scope=SCOPE,
+                    )
+
+    def test_diff_malformed_input_raises_baseline_error(self):
+        with self.assertRaises(bd.BaselineError):
+            bd.diff_diagnostics([None], [])
+        with self.assertRaises(bd.BaselineError):
+            bd.diff_diagnostics([], [diag(line="abc")])
+
 
 class TestDiff(unittest.TestCase):
     def test_exact_existing(self):

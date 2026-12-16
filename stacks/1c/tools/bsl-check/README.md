@@ -149,6 +149,10 @@ python harness/stacks/1c/tools/bsl-check/check-bsl.py \
   `2` при missing/corrupt/stale baseline или scope mismatch. Exit `0` — это
   «0 new errors», не обязательно «0 new diagnostics»; evidence разделяет
   `summary.new` и `summary.new_errors`.
+- **Operational failures** тоже rc `2`: launcher launch `OSError`, corrupt
+  или malformed analyzer JSON (`fileinfos`/diagnostic entries/positions),
+  copy input workspace error, corrupted baseline-diff engine import,
+  engine diff `BaselineError`. Traceback не считается evidence.
 - **Shared checkout**: diff сравнивает состояние scope, а не авторство агента;
   чужие правки между snapshot и diff могут дать `new`.
 - **Newly-created / deleted файлы**: новый файл в scope → rc `2`

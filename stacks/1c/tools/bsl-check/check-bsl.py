@@ -334,7 +334,12 @@ def prepare_sources(args: argparse.Namespace, src_dir: Path) -> dict[Path, str]:
         relative = Path(display_path(source))
         target = src_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        try:
+            shutil.copyfile(source, target)
+        except OSError as exc:
+            raise BslCheckError(
+                f"Cannot copy input into analysis workspace: {display_path(source)}: {exc}"
+            ) from exc
         mapping[target.resolve()] = relative.as_posix()
 
     return mapping
@@ -357,16 +362,21 @@ def run_analyzer(args: argparse.Namespace, src_dir: Path, out_dir: Path) -> None
     if CONFIG_PATH.exists():
         command.extend(["-c", str(CONFIG_PATH)])
 
-    result = subprocess.run(
-        command,
-        cwd=REPO_ROOT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            command,
+            cwd=REPO_ROOT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise BslCheckError(
+            f"bsl-language-server launch failed: {type(exc).__name__}: {exc}"
+        ) from exc
     if result.returncode != 0:
         details = "\n".join(part for part in (result.stdout, result.stderr) if part.strip())
         raise BslCheckError(f"bsl-language-server failed with code {result.returncode}\n{details}")
@@ -376,7 +386,17 @@ def load_report(out_dir: Path) -> dict:
     report_path = out_dir / REPORT_NAME
     if not report_path.exists():
         raise BslCheckError(f"Analyzer report not found: {report_path}")
-    return json.loads(report_path.read_text(encoding="utf-8-sig"))
+    try:
+        data = json.loads(report_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BslCheckError(
+            f"Analyzer report is corrupt: {report_path}: {exc}"
+        ) from exc
+    if not isinstance(data, dict) or not isinstance(data.get("fileinfos"), list):
+        raise BslCheckError(
+            f"Analyzer report is malformed: {report_path}: missing object.fileinfos[]"
+        )
+    return data
 
 
 SUSPECT_DASHES = {
@@ -425,18 +445,58 @@ def extract_invalid_char_hint(path: str, line: int) -> str:
 def collect_diagnostics(report: dict, mapping: dict[Path, str], min_severity: str) -> list[DiagnosticItem]:
     min_level = SEVERITY_ORDER[min_severity]
     items: list[DiagnosticItem] = []
+    fileinfos = report.get("fileinfos")
+    if not isinstance(fileinfos, list):
+        raise BslCheckError("Analyzer report is malformed: fileinfos is not a list")
 
-    for file_info in report.get("fileinfos", []):
-        analyzed_path = file_path_from_uri(file_info.get("path", "")).resolve()
+    for file_index, file_info in enumerate(fileinfos):
+        if not isinstance(file_info, dict):
+            raise BslCheckError(
+                f"Analyzer report is malformed: fileinfos[{file_index}] is not an object"
+            )
+        raw_path = file_info.get("path", "")
+        if not isinstance(raw_path, str):
+            raise BslCheckError(
+                f"Analyzer report is malformed: fileinfos[{file_index}].path is not a string"
+            )
+        raw_diagnostics = file_info.get("diagnostics", [])
+        if not isinstance(raw_diagnostics, list):
+            raise BslCheckError(
+                f"Analyzer report is malformed: fileinfos[{file_index}].diagnostics is not a list"
+            )
+        analyzed_path = file_path_from_uri(raw_path).resolve()
         shown_path = mapping.get(analyzed_path, display_path(analyzed_path))
-        for diagnostic in file_info.get("diagnostics", []):
+        for diag_index, diagnostic in enumerate(raw_diagnostics):
+            where = f"fileinfos[{file_index}].diagnostics[{diag_index}]"
+            if not isinstance(diagnostic, dict):
+                raise BslCheckError(
+                    f"Analyzer report is malformed: {where} is not an object"
+                )
             severity = diagnostic.get("severity", "")
+            code = diagnostic.get("code", "Unknown")
+            if not isinstance(severity, str) or not isinstance(code, str):
+                raise BslCheckError(
+                    f"Analyzer report is malformed: {where} severity/code is not a string"
+                )
             if SEVERITY_ORDER.get(severity, 0) < min_level:
                 continue
-            start = diagnostic.get("range", {}).get("start", {})
-            line = int(start.get("line", 0)) + 1
-            col = int(start.get("character", 0)) + 1
-            code = diagnostic.get("code", "Unknown")
+            range_obj = diagnostic.get("range", {})
+            if not isinstance(range_obj, dict):
+                raise BslCheckError(
+                    f"Analyzer report is malformed: {where}.range is not an object"
+                )
+            start = range_obj.get("start", {})
+            if not isinstance(start, dict):
+                raise BslCheckError(
+                    f"Analyzer report is malformed: {where}.range.start is not an object"
+                )
+            try:
+                line = int(start.get("line", 0)) + 1
+                col = int(start.get("character", 0)) + 1
+            except (TypeError, ValueError) as exc:
+                raise BslCheckError(
+                    f"Analyzer report is malformed: {where} has invalid position"
+                ) from exc
             message = " ".join(str(diagnostic.get("message", "")).split())
             if code == "InvalidCharacterInFile":
                 message += extract_invalid_char_hint(shown_path, line)
@@ -463,7 +523,6 @@ def collect_diagnostics(report: dict, mapping: dict[Path, str], min_severity: st
             item.code,
         ),
     )
-
 
 def build_summary(diagnostics: list[DiagnosticItem], files_checked: int) -> dict:
     severity_counts: Counter[str] = Counter(item.severity for item in diagnostics)
@@ -574,7 +633,15 @@ def load_baseline_engine():
                 "baseline_diff", candidate
             )
             module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+            sys.modules[spec.name] = module
+            try:
+                spec.loader.exec_module(module)
+            except Exception as exc:
+                sys.modules.pop(spec.name, None)
+                raise BslCheckError(
+                    f"baseline-diff engine import failed: {candidate}: "
+                    f"{type(exc).__name__}: {exc}"
+                ) from exc
             _baseline_engine_cache = module
             return module
     return None
@@ -755,11 +822,16 @@ def run_baseline_mode(
         )
     except engine.BaselineError as exc:
         raise BslCheckError(str(exc)) from exc
-    diff = engine.diff_diagnostics(baseline["diagnostics"], current)
-    if args.format == "json":
-        print(json.dumps(engine.build_json_diff(diff), ensure_ascii=False))
-    else:
-        print(engine.render_text_diff(diff))
+    try:
+        diff = engine.diff_diagnostics(baseline["diagnostics"], current)
+        output = (
+            json.dumps(engine.build_json_diff(diff), ensure_ascii=False)
+            if args.format == "json"
+            else engine.render_text_diff(diff)
+        )
+    except engine.BaselineError as exc:
+        raise BslCheckError(f"baseline diff failed: {exc}") from exc
+    print(output)
     return 1 if engine.has_new_errors(diff) else 0
 
 

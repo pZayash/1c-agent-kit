@@ -11,7 +11,9 @@ input rc 2, serialization без temp_directory.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -139,6 +141,96 @@ class TestDiagnosticSerialization(unittest.TestCase):
         # temp_directory и display root в baseline не попадают
         self.assertNotIn("temp_directory", data)
         self.assertNotIn("root", data)
+
+
+class TestAnalyzerReportHardening(unittest.TestCase):
+    def test_load_report_bad_json_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            (out_dir / cb.REPORT_NAME).write_text("{bad json", encoding="utf-8")
+            with self.assertRaises(cb.BslCheckError) as ctx:
+                cb.load_report(out_dir)
+        self.assertIn("corrupt", str(ctx.exception))
+
+    def test_load_report_missing_fileinfos_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            (out_dir / cb.REPORT_NAME).write_text(
+                json.dumps({"unexpected": []}), encoding="utf-8"
+            )
+            with self.assertRaises(cb.BslCheckError) as ctx:
+                cb.load_report(out_dir)
+        self.assertIn("fileinfos", str(ctx.exception))
+
+    def test_collect_diagnostics_malformed_entry_fail_closed(self):
+        report = {
+            "fileinfos": [
+                {"path": "file:///tmp/x.bsl", "diagnostics": [None]}
+            ]
+        }
+        with self.assertRaises(cb.BslCheckError) as ctx:
+            cb.collect_diagnostics(report, {}, "Hint")
+        self.assertIn("malformed", str(ctx.exception))
+
+    def test_collect_diagnostics_bad_range_fail_closed(self):
+        report = {
+            "fileinfos": [
+                {
+                    "path": "file:///tmp/x.bsl",
+                    "diagnostics": [
+                        {
+                            "severity": "Error",
+                            "code": "C1",
+                            "message": "boom",
+                            "range": "not-an-object",
+                        }
+                    ],
+                }
+            ]
+        }
+        with self.assertRaises(cb.BslCheckError) as ctx:
+            cb.collect_diagnostics(report, {}, "Hint")
+        self.assertIn("range is not an object", str(ctx.exception))
+
+    def test_collect_diagnostics_bad_position_fail_closed(self):
+        report = {
+            "fileinfos": [
+                {
+                    "path": "file:///tmp/x.bsl",
+                    "diagnostics": [
+                        {
+                            "severity": "Error",
+                            "code": "C1",
+                            "message": "boom",
+                            "range": {"start": {"line": "abc", "character": 0}},
+                        }
+                    ],
+                }
+            ]
+        }
+        with self.assertRaises(cb.BslCheckError) as ctx:
+            cb.collect_diagnostics(report, {}, "Hint")
+        self.assertIn("invalid position", str(ctx.exception))
+
+    def test_collect_diagnostics_valid_shape_still_works(self):
+        report = {
+            "fileinfos": [
+                {
+                    "path": "file:///tmp/x.bsl",
+                    "diagnostics": [
+                        {
+                            "severity": "Error",
+                            "code": "C1",
+                            "message": "boom",
+                            "range": {"start": {"line": 9, "character": 1}},
+                        }
+                    ],
+                }
+            ]
+        }
+        items = cb.collect_diagnostics(report, {}, "Hint")
+        self.assertEqual(len(items), 1)
+        self.assertEqual((items[0].line, items[0].column), (10, 2))
 
 
 if __name__ == "__main__":

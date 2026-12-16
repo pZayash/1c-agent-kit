@@ -49,6 +49,10 @@
 - `created_utc` — informational-only, в stale-проверке не участвует.
 - Запрещены absolute/host/temp пути (`temp_directory`, drive letters, UNC,
   `..`) — `BaselineError` на записи и нормализации.
+- `load_baseline()` валидирует каждый diagnostic entry schema-wise до diff:
+  object, обязательные поля, `line`/`column` int|null (не bool), строковые
+  `severity`/`code`/`message`, repo-relative `path` или `null`; malformed
+  entry — `BaselineError`/exit `2`, а не traceback adapter.
 - Canonical JSON для хэшей: UTF-8, `sort_keys`, compact separators,
   `ensure_ascii=False`. Пути не lower-case (git case-sensitive).
 - Запись атомарная: parent dirs создаются, temp sibling + `os.replace`.

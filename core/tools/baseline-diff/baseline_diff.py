@@ -17,6 +17,7 @@ import os
 import re
 import tempfile
 from collections import defaultdict, deque
+from collections.abc import Mapping as MappingABC
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, Mapping, TypedDict
@@ -130,6 +131,43 @@ def _norm_diag(item: Mapping[str, Any]) -> dict:
     }
 
 
+def _norm_diag_strict(item: Mapping[str, Any]) -> dict:
+    """Normalize diagnostic или BaselineError вместо raw TypeError/ValueError."""
+    try:
+        return _norm_diag(item)
+    except BaselineError:
+        raise
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise BaselineError(f"invalid diagnostic entry: {exc}") from exc
+
+
+def validate_diagnostic_entry(item: Any, index: int) -> None:
+    """Schema validation одной diagnostic entry из baseline JSON."""
+    where = f"diagnostics[{index}]"
+    if not isinstance(item, MappingABC):
+        raise BaselineError(f"baseline is corrupt ({where}: not an object)")
+    required = ("path", "line", "column", "severity", "code", "message")
+    missing = [key for key in required if key not in item]
+    if missing:
+        raise BaselineError(
+            f"baseline is corrupt ({where}: missing {', '.join(missing)})"
+        )
+    path = item.get("path")
+    if path is not None and not isinstance(path, str):
+        raise BaselineError(f"baseline is corrupt ({where}: path is not a string/null)")
+    for key in ("line", "column"):
+        value = item.get(key)
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
+            raise BaselineError(
+                f"baseline is corrupt ({where}: {key} is not an integer/null)"
+            )
+    for key in ("severity", "code", "message"):
+        if not isinstance(item.get(key), str):
+            raise BaselineError(
+                f"baseline is corrupt ({where}: {key} is not a string)"
+            )
+
+
 def _diag_sort_key(diag: Mapping[str, Any]) -> tuple:
     return (
         diag.get("path") or "",
@@ -181,7 +219,7 @@ def write_baseline(
         canonical = canonical_scope(str(scope["kind"]), scope["items"])
 
     norm_diags = sorted(
-        (_norm_diag(item) for item in diagnostics), key=_diag_sort_key
+        (_norm_diag_strict(item) for item in diagnostics), key=_diag_sort_key
     )
     payload = {
         "schema": SCHEMA_VERSION,
@@ -281,8 +319,19 @@ def load_baseline(
             "baseline config identity mismatch — конфиг/режим инструмента "
             "изменились, baseline stale; пересними baseline с теми же параметрами"
         )
-    if not isinstance(data.get("diagnostics"), list):
+    diagnostics = data.get("diagnostics")
+    if not isinstance(diagnostics, list):
         raise BaselineError(f"baseline is corrupt (diagnostics): {path}")
+    normalized = []
+    for index, item in enumerate(diagnostics):
+        validate_diagnostic_entry(item, index)
+        try:
+            normalized.append(_norm_diag_strict(item))
+        except BaselineError as exc:
+            raise BaselineError(
+                f"baseline is corrupt (diagnostics[{index}]): {exc}"
+            ) from exc
+    data["diagnostics"] = normalized
     return data
 
 
@@ -304,8 +353,8 @@ def diff_diagnostics(
     Возвращает {"new", "fixed", "moved", "existing"}; existing/moved —
     пары {"baseline": diag, "current": diag}, new/fixed — одиночные diag.
     """
-    base = [_norm_diag(item) for item in baseline_items]
-    cur = [_norm_diag(item) for item in current_items]
+    base = [_norm_diag_strict(item) for item in baseline_items]
+    cur = [_norm_diag_strict(item) for item in current_items]
 
     def position_key(diag: Mapping[str, Any]) -> tuple:
         return (
