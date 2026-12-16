@@ -33,6 +33,7 @@
 | --- | --- |
 | [load-config-to-dev.md](load-config-to-dev.md) | load conf в dev-ИБ |
 | [ibcmd-cli.md](ibcmd-cli.md) | ibcmd: хелп, креды, кодировка, import/export |
+| [ibsrv-wedge-runbook.md](ibsrv-wedge-runbook.md) | зависший ibsrv: evidence, foreign sessions, restart discipline |
 
 ## Срез 2c (2026-08-18)
 

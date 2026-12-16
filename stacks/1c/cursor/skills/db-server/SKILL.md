@@ -67,6 +67,16 @@ python "$SK" -Action start --force    # снять ЧУЖОЙ hold осозна�
 python "$SK" -Action basic --show   # Basic-заголовок для MCP-клиента
 ```
 
+Wedge evidence/health (read-only по runtime; ничего не останавливает и не завершает):
+
+```bash
+WG=".agents/skills/db-server/scripts/ibsrv-wedge.py"
+python "$WG" evidence --operation 'что выполнялось' --sample-interval 30
+python "$WG" health --timeout 20    # post-restart: HTTP + MCP + metadata + session list
+```
+
+Runbook: `harness/stacks/1c/docs/ai/ibsrv-wedge-runbook.md`.
+
 ### Коды возврата (читать rc, а не текст)
 
 | rc | что значит | что делать |
