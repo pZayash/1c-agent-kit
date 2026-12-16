@@ -140,6 +140,16 @@ overlay нет — применяй generic fallback ниже.
    (`bb thread log <child> --limit 1 --format minimal`). Иначе просьба «жду X»,
    дописанная в конец отчёта, теряется молча. Блокер разбираешь ты; решение —
    за тобой, не «пусть само рассосётся».
+
+   Continuation/разблокировка — по канону
+   [agent-orchestration.md](../../../docs/ai/agent-orchestration.md)
+   § «Continuation и очередь сообщений»: перед отправкой `show --json` +
+   `queue list --json` (+ `log`, если возможен completion); отправлять только с
+   `--json`; при неоднозначном выводе не повторять send до проверки queue+log;
+   stale queued row — `queue update/delete`; текст continuation — идемпотентный
+   (`instruction-id` + checkpoint + no-op, если уже выполнено). Это первый
+   процессный вариант: повторные гонки/дубли фиксируй и поднимай оператору для
+   перехода к техническому решению.
 6. **Приёмка.** Self-report дочки — claim, не acceptance. Ты не читаешь diff и
    не гоняешь проверки руками: проверяешь полноту отчёта, наличие evidence по
    обязательным гейтам и привязку evidence к точному SHA/состоянию. Спорное —
