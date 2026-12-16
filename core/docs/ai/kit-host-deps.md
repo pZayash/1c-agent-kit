@@ -72,9 +72,11 @@ sandbox) печатается `WARN: powershell.exe не в PATH - исполь�
 - `python` / sandbox ([sandbox.md](sandbox.md))
 - голый `bash` на Windows-хосте может резолвиться в
   `C:\Windows\System32\bash.exe` (WSL-лаунчер) раньше Git Bash —
-  скрипты уходят в WSL (`/mnt/c`, FOREIGN-NS). Звать `"$BASH"`/полный
-  путь к Git Bash или `.ps1`; `kit-doctor`/`bootstrap-kit` сами
-  отказываются в WSL-сессии (обход — `WSL_ALLOW=1`)
+  скрипты уходят в WSL (`/mnt/c`, FOREIGN-NS). Если у потребителя есть
+  `tools/host-sh.sh`, внешний вход проектных команд — `./tools/host-sh.sh <cmd>`;
+  fallback/diagnostic — `"$BASH"`/полный путь к Git Bash или `.ps1`;
+  `kit-doctor`/`bootstrap-kit` сами отказываются в WSL-сессии
+  (обход — `WSL_ALLOW=1`)
 - Docker Desktop (sandbox, слоты)
 - `qmd`, `uv` / rlm-tools-bsl. Клиент агента: `QMD_CLIENT` / `QMD_MCP_URL`
   ([qmd-search.md](qmd-search.md), шаблон [env-qmd.example](../../../templates/env-qmd.example))

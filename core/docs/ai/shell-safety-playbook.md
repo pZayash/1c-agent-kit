@@ -9,6 +9,17 @@ Allowlist (автоподтверждение команд): [agent-command-allo
 
 ## Базовые правила
 
+- **Host-safe вход проектных shell/python команд:** если у потребителя есть
+  `tools/host-sh.sh`, вызывать через него:
+  `./tools/host-sh.sh ./load-changed-files.sh …`,
+  `./tools/host-sh.sh ./check-changed.sh …`,
+  `./tools/host-sh.sh python …`.
+  Не писать в новые брифы `bash load-changed-files.sh` или голое
+  `./load-changed-files.sh`. Wrapper ставит `/usr/bin:/bin` впереди PATH;
+  при случайном старте в WSL делает re-exec в Windows Git Bash или fail-closed
+  `exit 25`. Это entrypoint, не универсальный sanitizer: правила heredoc,
+  `MSYS_NO_PATHCONV` и кодировок остаются в силе. Диагностика:
+  `./tools/host-sh.sh --probe`.
 - Не использовать `cd ... &&` в командах shell.
 - Не использовать `git -C ...`.
 - Использовать относительные пути от корня проекта.
@@ -82,9 +93,14 @@ exit "$status"
 ## Windows, WSL и кириллица
 
 - На Windows голый `bash` в PATH часто = `C:\Windows\system32\bash`
-  (WSL-лаунчер), а не MSYS — пути и localhost в WSL другие. Kit-скрипты
-  зовите `/usr/bin/bash …` (MSYS); preflight в load-changed-files/mcp-call
-  ловит это: виндовые пути → exit 25, localhost → WARN.
+  (WSL-лаунчер), а не MSYS — пути и localhost в WSL другие. Канон входа —
+  `tools/host-sh.sh` потребителя (см. «Базовые правила»); `/usr/bin/bash` —
+  diagnostic/fallback на MSYS-хосте, не portable-канон для Linux/CI.
+  preflight в load-changed-files/mcp-call ловит это: виндовые пути → exit 25,
+  localhost → WARN.
+- `rtk` — token optimizer, не host-safety wrapper: он не гарантирует GNU
+  `find`/`timeout` и не лечит WSL. Host-entrypoint — `tools/host-sh.sh`;
+  `rtk` допустим внутри уже безопасного shell для поддерживаемых команд.
 - Bash в WSL обычно корректно показывает кириллицу.
 - В PowerShell перед командами ставить UTF-8:
 
