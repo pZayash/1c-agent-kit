@@ -49,6 +49,11 @@ argument-hint: "<ветки/коммиты> [что грузить]"
    gitlink кита, нет чужой грязи, которая уедет в мерж.
 3. **Смержить** — конфликты разводить по смыслу, не «выбрать сторону»; после мержа снова проверить EOL.
 4. **Загрузить** — динамически (модули) или оффлайн-циклом (метаданные); под таймаутом, с ретраями.
+   Если бриф включил ownership enforcement (change slug + namespace
+   `.tmp/<slug>/ownership/`) — перед whitelist-load выполнить
+   `python tools/ownership/ownership_guard.py check --change <slug> --list-file <file>`:
+   STOP → не грузить, вернуть evidence оркестратору; PASS → цитировать verdict и
+   путь к `check-result.json` в отчёте. Канон: `docs/ai/ownership-enforcement.md`.
 5. **Проверить живьём** — открыть то, что проверяем, прогнать суиты, сверить с baseline, назвать новые красные.
 6. **Отчитаться** по шаблону с evidence binding: merge SHA, итоговый HEAD, whitelist/hash,
    точная команда/cwd/rc, лог без `[ERROR]`, поколение/UpdateDB, runtime-probe.

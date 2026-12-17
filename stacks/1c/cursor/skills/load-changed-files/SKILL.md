@@ -47,6 +47,12 @@ allowed-tools:
 Не использовать `--list-file`, если правки уже в `git status`
 для `conf/` / `cfe.xml/`.
 
+**Внимание:** `--list-file` выбирает файлы, не hunks. Если target-файл в
+общем checkout содержит чужую WIP-правку, она уедет в ИБ целиком. В общей
+временной копии по брифу с ownership enforcement перед загрузкой —
+`python tools/ownership/ownership_guard.py check --change <slug> --list-file <file>`
+(канон: `docs/ai/ownership-enforcement.md`).
+
 ## Когда `--no-extensions` (обязательно для агента без правок cfe.xml)
 
 Git-режим подхватывает **все** изменения в `cfe.xml/` из worktree (staged/unstaged/untracked),

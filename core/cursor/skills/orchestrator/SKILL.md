@@ -120,6 +120,12 @@ overlay нет — применяй generic fallback ниже.
    оказываются допущения, которые потом ловит живая приёмка. Разделяй:
    исследование (только чтение, отчёт фактами и вопросы к постановщику) →
    решения постановщика → спека → исполнение по готовой спеке (с правом стопа).
+
+   **Работа во временной общей копии** — бриф обязан содержать change slug,
+   ownership namespace `.tmp/<change-slug>/ownership/` и явный режим
+   ownership enforcement (on/off). Enforcement только explicit: autodetect
+   общего checkout по `git worktree list` запрещён. Helper:
+   `tools/ownership/ownership_guard.py`, канон `docs/ai/ownership-enforcement.md`.
 4. **Спавн.**
 
    ```bash
