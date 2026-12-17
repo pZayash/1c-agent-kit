@@ -8,6 +8,12 @@
       "message": "Файлы kit нельзя коммитить как blob проекта. Канон: правки внутри harness/ коммитятся в репо kit, в проекте — только gitlink (git add harness). См. skill harness-promote."
     },
     {
+      "id": "verification-pipe-rc-laundering",
+      "match": "^(?![\\s\\S]*(?:pipefail|PIPESTATUS))[\\s\\S]*\\|\\s*(?:tail|head)\\b[^;\\n]*(?:[;\\n]|&&)[^;\\n]*\\$\\?",
+      "action": "block",
+      "message": "Verification pipe ломает rc: $? здесь будет код tail/head, не проверки. Для evidence используй direct command или tools/evidence-run/run_evidence.py; exploration pipe без rc допустим, но не является evidence. Дока: harness/core/docs/ai/shell-safety-playbook.md."
+    },
+    {
       "id": "openspec-init",
       "match": "\\bopenspec\\s+init\\b",
       "action": "block",

@@ -57,7 +57,11 @@ COMMAND 2>&1 | head -c 4000
 COMMAND 2>&1 | tail -c 4000
 ```
 
-Примеры:
+Это **exploration output cap**, не verification evidence. Использовать для
+разведки можно; переносить в отчёт/acceptance как результат проверки нельзя,
+если не объяснён источник rc (см. ниже).
+
+Примеры exploration:
 
 ```bash
 rg -n -m 20 'яя_Печать_' conf 2>&1 | head -c 4000
@@ -68,7 +72,51 @@ bash -o pipefail -c 'bash check-changed.sh --strict 2>&1 | tail -c 4000'
 (читай файл целиком, если он не аномально огромный). Кап мало → сузить
 команду, потом поднять кап.
 
-Exit code нужен (тест/чек упал?) — не через pipe напрямую (`head` даст 0):
+## Verification evidence и rc
+
+Если результат команды попадёт в отчёт/acceptance, rc обязан иметь явный
+источник:
+
+- `direct` — внешняя shell pipeline отсутствует, rc получен напрямую;
+- `pipefail` — pipeline запущен с `pipefail` в том же shell;
+- `PIPESTATUS` — rc нужного элемента pipeline взят явно;
+- `evidence-wrapper` — команда запущена через strict-argv runner.
+
+Запрещён антипаттерн rc laundering:
+
+```bash
+COMMAND 2>&1 | tail -20; echo "RC=$?"
+COMMAND 2>&1 | head -c 4000; echo "RC=$?"
+```
+
+`$?` здесь — код `tail`/`head`, не `COMMAND`. Даже если usage error виден в
+выводе, зелёный внешний rc делает evidence ложным.
+
+Предпочтительные формы:
+
+```bash
+# direct: без outer pipeline
+./tools/host-sh.sh python tools/spec-lint/spec_lint.py check --path <path>
+
+# evidence-wrapper: artifact + exact child rc
+./tools/host-sh.sh python tools/evidence-run/run_evidence.py <label> -- \
+  python tools/spec-lint/spec_lint.py check --path <path>
+```
+
+`run_evidence.py` принимает strict argv после `--`, не интерпретирует shell
+operators и пишет `.tmp/evidence/<timestamp>-<label>-<pid>/` (`meta.json`,
+`stdout.txt`, `stderr.txt`, `rc.txt`). Для shell-script допустим explicit
+`bash ./script.sh`; opaque `bash -c`/`sh -c` runner отклоняет. Подробнее:
+`tools/evidence-run/README.md` у потребителя.
+
+`pipefail` допустим, но не первый выбор: он bash-specific и должен стоять в
+том же shell, который реально исполняет pipeline:
+
+```bash
+bash -o pipefail -c 'COMMAND 2>&1 | tail -c 4000'
+```
+
+Fallback без runner — сохранить output и rc до чтения tail:
 
 ```bash
 tmp="$(mktemp)"
@@ -78,6 +126,9 @@ tail -c 4000 "$tmp"
 rm -f "$tmp"
 exit "$status"
 ```
+
+`tools/host-sh.sh` — transparent host-safe entrypoint, не `rc source` и не
+sanitizer pipeline. Если после него команда direct — source всё равно `direct`.
 
 ## Инструменты поиска и чтения
 
@@ -177,7 +228,9 @@ python tools/bsl-check/check-bsl.py conf/CommonModules/яя_/Ext/Module.bsl
 - Путь относительный от корня проекта.
 - Для поддерживаемой команды добавлен `rtk`.
 - Для `npm/pnpm/npx` `rtk` не используется.
-- Нет `rtk` и вывод может быть большим → `| head -c 4000` (не `head -n`).
+- Нет `rtk` и вывод может быть большим → exploration `| head -c 4000` (не `head -n`).
+- Команда пойдёт в отчёт/acceptance → нет outer pipe без `rc source`; предпочтительно
+  direct или `tools/evidence-run/run_evidence.py`.
 - Python/pip на хосте — напрямую, без `tools/sandbox/run.sh`.
 - Кодировка PowerShell учтена, если используется PowerShell.
 - Команда не разрушительная или есть явное разрешение.

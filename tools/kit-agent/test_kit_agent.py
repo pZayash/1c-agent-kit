@@ -238,5 +238,59 @@ class CheckCommandCdPrefixTest(unittest.TestCase):
             self.assertNotIn('cd-prefix-allowlist', out, cmd)
 
 
+class CheckCommandVerificationPipeRcTest(unittest.TestCase):
+    """Exact footgun: pipeline rc laundering через tail/head + echo RC=$?."""
+
+    def run_check(self, cmd):
+        args = argparse.Namespace(command=cmd)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = ka.cmd_check_command(args)
+        return rc, buf.getvalue()
+
+    def test_exact_incident_blocks(self):
+        cmd = ('python tools/spec-lint/spec_lint.py check "conf/x.bsl" '
+               '2>&1 | tail -6; echo "RC=$?"')
+        rc, out = self.run_check(cmd)
+        self.assertEqual(rc, 1)
+        self.assertIn('verification-pipe-rc-laundering', out)
+
+    def test_head_rc_capture_blocks(self):
+        rc, out = self.run_check('python x.py 2>&1 | head -c 4000; echo "RC=$?"')
+        self.assertEqual(rc, 1)
+        self.assertIn('verification-pipe-rc-laundering', out)
+
+    def test_and_rc_capture_blocks(self):
+        rc, out = self.run_check('python x.py 2>&1 | tail -6 && echo "RC=$?"')
+        self.assertEqual(rc, 1)
+        self.assertIn('verification-pipe-rc-laundering', out)
+
+    def test_exploration_pipe_without_rc_allowed(self):
+        rc, out = self.run_check('rg -n foo conf 2>&1 | head -c 4000')
+        self.assertEqual(rc, 0)
+        self.assertNotIn('verification-pipe-rc-laundering', out)
+
+    def test_pipefail_allowed(self):
+        cmd = ('bash -o pipefail -c "python x.py 2>&1 | tail -6"; '
+               'echo "RC=$?"')
+        rc, out = self.run_check(cmd)
+        self.assertEqual(rc, 0)
+        self.assertNotIn('verification-pipe-rc-laundering', out)
+
+    def test_pipestatus_allowed(self):
+        cmd = ('python x.py 2>&1 | tail -6; status=${PIPESTATUS[0]}; '
+               'echo "RC=$status"; test $? -eq 0')
+        rc, out = self.run_check(cmd)
+        self.assertEqual(rc, 0)
+        self.assertNotIn('verification-pipe-rc-laundering', out)
+
+    def test_evidence_runner_allowed(self):
+        cmd = ('python tools/evidence-run/run_evidence.py spec-lint -- '
+               'python tools/spec-lint/spec_lint.py check --path conf/x')
+        rc, out = self.run_check(cmd)
+        self.assertEqual(rc, 0)
+        self.assertNotIn('verification-pipe-rc-laundering', out)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

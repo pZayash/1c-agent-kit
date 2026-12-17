@@ -276,8 +276,12 @@ verification, duplicate даже при `--json`, частые гонки на �
   acceptance overlay — по его exact tokens).
 - Оркестратор не читает diff и не гоняет проверки руками. Он проверяет полноту
   отчёта, наличие evidence по обязательным гейтам и привязку evidence к точному
-  состоянию: base/HEAD SHA, SHA kit, команда, cwd, rc, лог/артефакт. Evidence от
-  старого SHA не покрывает новые правки.
+  состоянию: base/HEAD SHA, SHA kit, команда, cwd, rc, `rc source`
+  (`direct`/`pipefail`/`PIPESTATUS`/`evidence-wrapper`), execution
+  (`applied`/`not-run`), лог/артефакт. Evidence от старого SHA не покрывает
+  новые правки. Команда с outer shell pipe без объяснённого `rc source` —
+  invalid evidence; usage error/timeout/failed start — `execution=not-run`
+  независимо от rc.
 - Проверки исполняют роли по брифу: implementation даёт статику, reviewer/critic —
   read-only вердикт, acceptance/UI — независимый runtime/UI probe, integrator —
   execution evidence merge/load. Вторая LLM без нового evidence channel — слабая

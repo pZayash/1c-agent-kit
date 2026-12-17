@@ -35,7 +35,8 @@
         "docs-links",
         "adr",
         "arch-rules",
-        "baseline-diff"
+        "baseline-diff",
+        "evidence-run"
       ],
       "local_manifest": ".kit/local-tools.txt"
     },

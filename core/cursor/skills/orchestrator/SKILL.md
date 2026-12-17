@@ -161,7 +161,10 @@ overlay нет — применяй generic fallback ниже.
    перехода к техническому решению.
 6. **Приёмка.** Self-report дочки — claim, не acceptance. Ты не читаешь diff и
    не гоняешь проверки руками: проверяешь полноту отчёта, наличие evidence по
-   обязательным гейтам и привязку evidence к точному SHA/состоянию. Спорное —
+   обязательным гейтам и привязку evidence к точному SHA/состоянию. У command
+   evidence проверяй `rc source` и `execution`: outer shell pipe без
+   `pipefail`/`PIPESTATUS`/`evidence-wrapper` — invalid; usage error, timeout
+   и failed start — `execution=not-run` даже при внешне зелёном rc. Спорное —
    reviewer/critic-дочка сильной модели (scope: ветка/дифф/фокус); runtime/UI —
    acceptance-дочка; merge/load evidence — интегратор. До закрытия
    pre-integration гейтов не давай допуск к интеграции; финальное acceptance —
@@ -195,7 +198,10 @@ overlay нет — применяй generic fallback ниже.
   `READY_FOR_INTEGRATION` пропускается: `SELF_REPORTED → VERIFIED → ACCEPTED`.
 - До закрытия обязательных гейтов результат остаётся `SELF_REPORTED`.
 - Evidence должно быть привязано к точному состоянию: base/HEAD SHA, SHA kit,
-  команда, cwd, rc, лог/артефакт. Evidence от старого SHA не покрывает новые правки.
+  команда, cwd, rc, `rc source`, `execution`, лог/артефакт. Evidence от
+  старого SHA не покрывает новые правки. Команда с outer shell pipe без
+  объяснённого `rc source` невалидна; usage error/timeout/failed start означает
+  `execution=not-run` независимо от кода возврата внешней pipeline.
 - Merge/load начинается только после допуска к интеграции. Допуск — не финальная
   приёмка: после применения нужны post-integration evidence по гейтам брифа.
 - Integrator даёт execution evidence (`STATUS: DONE | PARTIAL | BLOCKED`), но
