@@ -198,6 +198,27 @@ Changes <100% без подтверждения «как есть» — не т�
   истории tool calls и контексту чата. Только такие файлы — повод для уточнения. Если их
   нет — вопрос не задаём.
 
+### Shared checkout — commit guard (обязательно)
+
+Если коммит идёт в общем checkout (не свой worktree), до staging:
+
+1. `git status --porcelain=v1` — staged-файл вне touched → **foreign staged WIP** →
+   STOP, чужое из index не снимать.
+2. Записать `git rev-parse HEAD`; если к моменту commit HEAD сменился → STOP.
+3. Staging только whitelist: `git add -- <path>`; `git add -A` / `git add .`
+   запрещены. Ручные temp-index схемы (`GIT_INDEX_FILE`, `read-tree`,
+   `commit-tree`) не использовать.
+4. Перед commit: staged ⊆ touched, нет неожиданных `D`/`R`, HEAD прежний.
+   После commit: `git show --name-status --format= <sha>` ⊆ touched, parent ==
+   pinned HEAD, чужой WIP на месте. Иначе STOP, index не «ремонтировать».
+5. Глобальную регенерацию индексных файлов (`memory/INDEX.md`, индексы docs) в
+   общем checkout запускать только при чистом baseline; иначе — только свои
+   записи или пропустить.
+
+Канон: [git-workflow.md](../../../docs/ai/git-workflow.md) § «Commit в общем
+checkout»; у потребителя может быть проектный overlay
+`docs/ai/git-commit-protocol.md`.
+
 ### Смешанные файлы — partial stage (только свои чанки)
 
 Один файл может нести несколько changes
@@ -220,7 +241,9 @@ rtk git diff -- path/to/file | grep -oE '№%[A-Za-zА-Яа-я0-9-]*' | sort -u
 Для каждого смешанного файла использовать утилиту `tools/git-partial-stage.py`. Она сама
 находит границы блоков `№%` (до конца процедуры/области или следующего маркера) и добавляет
 только нужные хунки в индекс (используя `git apply --cached`), оставляя рабочее дерево
-нетронутым.
+нетронутым. В общем checkout утилита пишет в общий index без lock/pin/verify — только
+после clean preflight (см. «Shared checkout — commit guard») и с немедленной проверкой
+staged-diff.
 
 ```bash
 python tools/git-partial-stage.py "путь/к/файлу" --markers №%<session-id-1> №%<session-id-2>

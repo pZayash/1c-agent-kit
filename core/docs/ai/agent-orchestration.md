@@ -530,6 +530,11 @@ committed `маркер..HEAD` + index + worktree + **untracked** через
 4. Чужой прогон по этой же ИБ не идёт прямо сейчас — защита 3 движка по
    процессам `1cv8`/`ibcmd` даёт только WARN, замка нет.
 
+Commit-path в общем чекауте подчиняется
+[git-workflow.md](git-workflow.md) § «Commit в общем checkout»: foreign staged
+WIP → STOP, pinned HEAD, staging только whitelist, verify после коммита.
+Предпочтительный путь — коммит в своём worktree.
+
 ## Память и уроки
 
 Затык и найденное решение оркестратор **пишет в память проекта** (запись

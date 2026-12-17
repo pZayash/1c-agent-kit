@@ -23,6 +23,31 @@ allowlist плейсхолдеров и self-check:
 
 Проектные соглашения (маркеры change, semantic-summary и т.п.) — в дополнительной доке потребителя, если есть.
 
+## Commit в общем checkout
+
+Общий checkout может менять параллельный тред. Правила для коммита вне своего
+worktree (подробный проектный канон — у потребителя, например
+`docs/ai/git-commit-protocol.md`):
+
+1. **Preflight**: зафиксировать `git rev-parse HEAD`; снять
+   `git status --porcelain=v1`. Staged-путь вне whitelist задачи → foreign staged
+   WIP → STOP, чужое из index не снимать. Whitelist пересекается с чужим
+   dirty/untracked → STOP.
+2. **Staging**: только `git add -- <path>` по whitelist. Без `git add -A`, `.`,
+   `-u`. Ручные temp-index схемы (`GIT_INDEX_FILE`, `read-tree`, `commit-tree`,
+   `update-index`) в общем checkout не использовать.
+3. **Verify до commit**: HEAD == pinned; `git diff --cached --name-status` ⊆
+   whitelist; нет неожиданных `D`/`R`; staged-diff смешанных файлов без чужих
+   маркеров. Иначе STOP.
+4. **После commit**: `git show --name-status --format= <sha>` ⊆ whitelist;
+   parent == pinned HEAD; чужой WIP на месте. Drift → STOP, index не
+   «ремонтировать», rollback — только отдельным разрешением.
+5. **Close-chat / индексы**: глобальную регенерацию индексных файлов
+   (`memory/INDEX.md` и т.п.) в общем checkout не запускать при нечистом
+   baseline — только свои записи или пропустить.
+
+Свой worktree — предпочтительный путь: там нет чужого index и staging безопаснее.
+
 ## Регистр путей (NTFS / APFS vs индекс Git)
 
 На Windows и часто macOS ФС **не различает** `Foo.xml` и `foo.xml`.
