@@ -134,12 +134,12 @@ markdown. Чекбокс должен быть написан как `- [ ]` и�
 
 **Правильно:**
 
-- `[skillopt-пилот-задание.md](docs/ai/skillopt-пилот-задание.md)`
+- `[пилот-задание.md](docs/ai/пилот-задание.md)`
 - `[ObjectModule.bsl:4794](conf/Documents/РасходнаяНакладная/Ext/ObjectModule.bsl#L4794)`
 
 **Неправильно:**
 
-- `[…](docs/ai/skillopt-%D0%BF%D0%B8%D0%BB%D0%BE%D1%82-…md)` — encoded URL
+- `[…](docs/ai/%D0%BF%D0%B8%D0%BB%D0%BE%D1%82-…md)` — encoded URL
 - голый `conf/CommonModules/%D1%8F%D1%8F_…/Module.bsl` без `[]()`
 - `` `conf/…/file.bsl` `` в ответе агента вместо markdown-ссылки
 
@@ -153,13 +153,13 @@ markdown. Чекбокс должен быть написан как `- [ ]` и�
 
 **Правильно:**
 
-- `docs/ai/skillopt-pilot-task.md`
-- `handoffs/skillopt-pilot/brief.md`
-- `tools/skillopt-mine-cases/mine_query_rule.py`
+- `docs/ai/pilot-task.md`
+- `handoffs/pilot-task/brief.md`
+- `tools/case-mining/mine_query_rule.py`
 
 **Неправильно (для новых файлов):**
 
-- `docs/ai/skillopt-пилот-задание.md`
+- `docs/ai/пилот-задание.md`
 - `handoffs/scenarii/обмен-с-приор.md`
 
 **Обоснование**: Рендерер markdown-ссылок в Claude Code для VS Code часто
@@ -170,7 +170,7 @@ percent-encode-ит кириллицу автоматически (см. пра�
 
 **Исключения:**
 
-- **Существующие** файлы с кириллицей в имени (`docs/ai/skillopt-датасеты.md`,
+- **Существующие** файлы с кириллицей в имени (`docs/ai/датасеты.md`,
   `docs/ai/изменение-типовых-форм.md`, `docs/ai/код-отчёты.md` и т.п.) —
   **не переименовывать без явной просьбы**. Переименование ломает ссылки и
   git-историю.
