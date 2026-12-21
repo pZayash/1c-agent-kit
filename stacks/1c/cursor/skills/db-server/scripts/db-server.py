@@ -22,7 +22,9 @@
   2  не удалось погасить процесс (права/сессия) — pid-файл сохранён, поставлен .stop
   3  start не поднял узел: порт не открылся или его держит чужой pid
   4  отказ из-за чужого hold (start/hold-release) либо ошибка конфигурации
-     (.env: нет IBSRV_PATH, IBSRV_PATH не файл, нет IBSRV_DB_PATH)
+     (.env: нет IBSRV_PATH, IBSRV_PATH не файл, нет IBSRV_DB_PATH) либо нет
+     write-доступа к файловой ИБ (ACL — команда icacls для оператора в выводе;
+     сам скрипт доступ никогда не повышает)
   5  отказ без действий: лок старта занят (параллельный start/stop) либо порт
      держит чужой процесс — чужое не глушим
 
@@ -484,6 +486,118 @@ class Node:
             return image
         return f'PID {owner}: образ/командную строку прочитать не удалось'
 
+    # --- write-доступ к файловой ИБ (ACL/lock) ---------------------------
+    # Живой случай 2026-12-20: сессия агента переехала под ограниченного
+    # пользователя, у которого нет Modify на каталог файловой ИБ. ibsrv
+    # стартовал и падал с «Access denied» к 1Cv8.1CD.cfl; разбор ACL vs lock
+    # делался руками. Правило оператора: доступ НЕ повышать самому — дать
+    # оператору точную команду icacls (её выполняет владелец/администратор).
+    @staticmethod
+    def _file_write_problem(path) -> str:
+        """'' — файл открывается на запись; иначе 'acl' / 'lock' / 'error:<текст>'.
+
+        На Windows — CreateFileW напрямую: только так ERROR_ACCESS_DENIED (5, ACL)
+        отличается от ERROR_SHARING_VIOLATION (32, файл занят другим процессом).
+        Обычный open() обе ситуации сводит к PermissionError(13) с winerror=None
+        (проверено на CPython 3.14). Записи в файл не производится — только open/close.
+        """
+        if os.name == 'nt':
+            import ctypes
+            k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            # restype обязателен: дефолт c_int обрезает HANDLE до 32 бит, и
+            # INVALID_HANDLE_VALUE перестаёт отличаться от живого хендла.
+            k32.CreateFileW.restype = ctypes.c_void_p
+            k32.CloseHandle.restype = ctypes.c_int
+            GENERIC_WRITE = 0x40000000
+            FILE_SHARE_READWRITE = 0x1 | 0x2
+            OPEN_EXISTING = 3
+            FILE_ATTRIBUTE_NORMAL = 0x80
+            INVALID = ctypes.c_void_p(-1).value
+            handle = k32.CreateFileW(str(path), GENERIC_WRITE, FILE_SHARE_READWRITE,
+                                     None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None)
+            if handle in (0, None, INVALID):
+                err = ctypes.get_last_error()
+                if err == 32:   # ERROR_SHARING_VIOLATION — базу держит другой процесс
+                    return 'lock'
+                if err == 5:    # ERROR_ACCESS_DENIED — нет прав файловой системы
+                    return 'acl'
+                if err in (2, 3):  # FILE/PATH NOT FOUND — гонка удаления, не проблема доступа
+                    return ''
+                return f'error:CreateFileW ошибка {err}'
+            k32.CloseHandle(ctypes.c_void_p(handle))
+            return ''
+        try:
+            with open(path, 'r+b'):
+                pass
+            return ''
+        except PermissionError:
+            return 'acl'  # POSIX: open под lock не падает — почти всегда права
+        except OSError as exc:
+            return f'error:{exc}'
+
+    def db_write_probe(self) -> list:
+        """Проблемы write-доступа к ИБ: [(kind, path, problem)]. Пустой список = доступ есть.
+
+        kind — 'dir'/'file'/'missing', problem — 'acl'/'lock'/'error:…'.
+        Ничего не изменяет: probe-файл в каталоге создаётся и тут же удаляется,
+        файлы ИБ только открываются на запись и закрываются без единой записи.
+        Запускать только когда узел не работает: у живого ibsrv файлы базы
+        залочены им самим (это lock, а не ACL).
+        """
+        problems: list = []
+        db = Path(self.db_path) if self.db_path else None
+        if not db or not db.is_dir():
+            return [('missing', str(self.db_path or ''), '')]
+        probe = db / f'.db-server-write-probe-{os.getpid()}-{uuid.uuid4().hex[:8]}'
+        try:
+            fd = os.open(probe, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+            probe.unlink()
+        except OSError as exc:
+            problems.append(('dir', str(db),
+                             'acl' if isinstance(exc, PermissionError) else f'error:{exc}'))
+        for name in ('1Cv8.1CD', '1Cv8.1CD.cfl', '1Cv8.1CL'):
+            f = db / name
+            if not f.is_file():
+                continue
+            problem = self._file_write_problem(f)
+            if problem:
+                problems.append(('file', str(f), problem))
+        return problems
+
+    def print_access_problems(self, problems: list, out=sys.stderr) -> None:
+        print('ОТКАЗ: нет write-доступа к файловой ИБ — ibsrv упадёт с «Access denied» '
+              'или «ошибкой блокировки».', file=out)
+        has_acl = False
+        has_lock = False
+        for kind, path, problem in problems:
+            if kind == 'missing':
+                print(f'  каталог ИБ не найден: {path} (проверьте IBSRV_DB_PATH в .env)', file=out)
+                continue
+            what = 'каталог ИБ' if kind == 'dir' else f'файл {Path(path).name}'
+            if problem == 'lock':
+                has_lock = True
+                print(f'  {what}: {path} — занят другим процессом (sharing violation)', file=out)
+            elif problem == 'acl':
+                has_acl = True
+                print(f'  {what}: {path} — нет права записи (ACL файловой системы)', file=out)
+            else:
+                print(f'  {what}: {path} — {problem}', file=out)
+        if has_lock:
+            print('  lock — это НЕ права: базу держит открытой другой процесс '
+                  '(конфигуратор, 1cv8.exe, другой ibsrv/Apache на той же базе). '
+                  'Закройте эти сеансы, icacls здесь не поможет.', file=out)
+        if has_acl:
+            user = self.env.get('USERNAME') or self.env.get('USER') or '<user>'
+            domain = self.env.get('USERDOMAIN') or ''
+            account = f'{domain}\\{user}' if domain else user
+            print('  ACL — это права файловой системы, а не блокировка базы. '
+                  'Доступ сам НЕ повышаю: это разовое действие оператора с правами '
+                  'владельца/администратора.', file=out)
+            print('  оператору выполнить один раз (консоль владельца/администратора):', file=out)
+            print(f'    icacls "{self.db_path}" /grant "{account}:(OI)(CI)(M)" /T', file=out)
+            print('  после чего повторить -Action start.', file=out)
+
     def action_start(self, force: bool = False) -> int:
         pid = self.pid()
         owner = self.port_owner(self.http_port)
@@ -521,6 +635,14 @@ class Node:
             print(f'  если пауза точно не нужна: {sys.argv[0]} -Action start --force', file=sys.stderr)
             print(f'  или дождаться ttl: {sys.argv[0]} -Action status покажет возраст и ttl hold',
                   file=sys.stderr)
+            return 4
+
+        # Write-доступ к ИБ — после проверки hold (hold объясняет возможный lock
+        # своим оффлайн-циклом), но до лока и Popen: без доступа ibsrv стартует
+        # и падает, а разбор ACL vs lock уходит в ручную диагностику (2026-12-20).
+        access = self.db_write_probe()
+        if access:
+            self.print_access_problems(access)
             return 4
 
         lock_pid = self.start_lock_acquire()
@@ -773,6 +895,26 @@ class Node:
             else:
                 print(f'  лок старта: протух (pid мёртв, возраст {fmt_age(lock_age)}) — '
                       f'снимется следующим start')
+        # Write-доступ к ИБ — только когда узел не работает: у живого ibsrv файлы
+        # базы залочены им самим и probe дал бы ложный «занят другим процессом».
+        if not pid and not owner and self.db_path:
+            access = self.db_write_probe()
+            if access:
+                print('  write-доступ к ИБ: НЕТ — start откажет (rc=4):')
+                for kind, path, problem in access:
+                    if kind == 'missing':
+                        print(f'    каталог ИБ не найден: {path}')
+                        continue
+                    what = Path(path).name if kind == 'file' else 'каталог ИБ'
+                    if problem == 'lock':
+                        print(f'    {what}: занят другим процессом — {path}')
+                    elif problem == 'acl':
+                        print(f'    {what}: нет права записи (ACL) — {path}')
+                    else:
+                        print(f'    {what}: {problem} — {path}')
+                print('    диагноз и команда icacls для оператора — в выводе -Action start')
+            else:
+                print('  write-доступ к ИБ: есть')
         return 0
 
     def action_basic(self, show: bool) -> int:
