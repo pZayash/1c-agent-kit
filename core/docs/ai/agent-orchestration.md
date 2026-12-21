@@ -78,6 +78,15 @@
   быть недоступен → нативный fallback; инструменты потребителя могут ругаться
   ожидаемо — пример: линтер спек сообщает `unknown-req-id`, пока спека не
   влита.
+- Проверки в брифе — **точной командой, не generic-именем инструмента**. Если
+  бриф требует markdownlint, пиши резолв бинаря из канона
+  [markdown-formatting.md](markdown-formatting.md) (`./node_modules/.bin/markdownlint
+  <файл>` → `markdownlint.cmd` → `npx markdownlint-cli` только как последний
+  fallback) или ссылку на него — иначе дочка заново открывает вилку
+  «extensionless-shim nvm не исполняется из Git Bash» (ENOENT при живом файле;
+  живой случай 2026-12-01: 15+ минут перебора `markdownlint`/`npx`/node-вариантов
+  вплоть до ручной остановки треда). То же правило для любого инструмента с
+  проектной вилкой резолва.
 - **Бриф = разрешение на коммиты.** Канон kit «коммит только с явного
   разрешения» и «staging только вручную» ([git-workflow.md](git-workflow.md))
   действует и здесь: разрешением служит сам факт выдачи брифа — дочка сама
@@ -99,7 +108,9 @@
 ```bash
 bb thread spawn --project <projectId> --parent-self \
   --new-environment worktree --base-branch main \
-  --title "<id> <тема>" --prompt-file задания/<id>-<slug>/programmer-task.md
+  --permission-mode full \
+  --title "<id> <тема>" --prompt-file задания/<id>-<slug>/programmer-task.md \
+  --json
 ```
 
 - `<projectId>` — из окружения треда (`BB_PROJECT_ID`) или `bb status`.
@@ -107,6 +118,26 @@ bb thread spawn --project <projectId> --parent-self \
   тред-заказчик: `parentThreadId` — это канал контроля ресурса (доступ дочки
   к общей ИБ, MCP, окружениям) и адресат уведомлений. Заказчику результат
   уходит отчётом-сообщением (`bb thread queue/tell`), не родительством.
+- **`--permission-mode` — явно и всегда.** Опущенный флаг НЕ наследует режим
+  родителя: CLI берёт remembered project default, а за ним дефолт провайдера
+  (для acp-devin это `accept-edits`). Дочка-исполнитель в `accept-edits` встаёт
+  на approvals каждой shell-команды — живой случай 2026-12-01: 66 approvals
+  у одной дочки и час с лишним ожидания у другой, пока оператор вручную не
+  перевёл её в bypass. Правило: дочка работает **в том же режиме доступа, что
+  и родитель**; рабочий дефолт — `full` (оператор и оркестратор работают в
+  полном доступе). Свой режим смотри `bb thread options --self --json` (option
+  `mode`): `bypass` → спавни с `full`; `accept-edits` → с `accept-edits` (и
+  предупреди оператора: shell-heavy дочки будут висеть на approvals). Значение
+  `auto` acp-devin **не принимает** (HTTP 400) — не использовать. Если свой
+  режим прочитать не удалось — `full`.
+- **После спавна — проверка инвариантов по выводу `--json`** (живой случай
+  2026-12-01: дочка ушла без родителя, 2,5 часа вне контроля и уведомлений
+  оркестратора):
+  - `parentThreadId` = твой тред. Если `null` или чужой — немедленно
+    `bb thread update <child> --parent-thread "$BB_THREAD_ID"` либо пересоздать;
+  - режим применился: `bb thread options <child>` — `mode` соответствует
+    заданному (`full` ≈ bypass). Если нет — `bb thread options <child> --set
+    mode=bypass` до первого полезного хода.
 - Флаги свыше этих нужны редко: `--model` — по умолчанию проекта; `--section` —
   без секции; `--visibility` — ребёнок **наследует** видимость родителя.
 - Бриф идёт **целиком в промпт** (`--prompt-file`) **плюс** дополнение о

@@ -131,9 +131,20 @@ overlay нет — применяй generic fallback ниже.
    ```bash
    bb thread spawn --project <projectId> --parent-self \
      --new-environment worktree --base-branch main \
+     --permission-mode full \
      --model <дешёвая-по-умолчанию> \
-     --title "<id> <тема>" --prompt-file задания/<id>-<slug>/programmer-task.md
+     --title "<id> <тема>" --prompt-file задания/<id>-<slug>/programmer-task.md \
+     --json
    ```
+
+   `--permission-mode` — **явно и всегда**: опущенный флаг не наследует твой режим,
+   а берёт дефолт провайдера (`accept-edits` у acp-devin) — дочка встаёт на approvals
+   каждой shell-команды. Дочка работает в том же режиме, что и ты; рабочий дефолт —
+   `full` (оператор в полном доступе). Значение `auto` acp-devin отвергает (HTTP 400).
+   Детали и mapping режимов — в каноне § «Спавн дочки». **После спавна проверь по
+   выводу `--json`:** `parentThreadId` = твой тред (если `null` — немедленно
+   `bb thread update <child> --parent-thread "$BB_THREAD_ID"` или пересоздай) и режим
+   применился (`bb thread options <child>`).
 
    Модель задавай **явно**: проектный дефолт может быть дорогим или квотируемым.
    По умолчанию — самая дешёвая модель, которая тянет задачу; дорогая — только для

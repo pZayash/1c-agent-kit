@@ -98,6 +98,17 @@ Host-safe вход на Windows/MSYS: если в корне потребите�
 через голый `bash` или `./script`. Диагностика среды — `./tools/host-sh.sh --probe`.
 Wrapper не отменяет запрет heredoc и точечные правила `MSYS_NO_PATHCONV`.
 
+**Не переизобретай вызов инструментов, у которых есть проектный канон.** Пример —
+markdownlint на Windows/MSYS: резолв бинаря по убыванию надёжности
+`./node_modules/.bin/markdownlint <файл>` → `markdownlint`/`markdownlint.cmd` →
+`npx markdownlint-cli` (только если нет `node_modules`). Extensionless-шим в
+symlinked-каталоге nvm из Git Bash не исполняется (ENOENT при живом файле) — это
+известная вилка, а не поломка окружения; перебор `npx`/node-вариантов — потеря
+времени (случай 2026-12-01: 15+ минут вплоть до остановки треда). Канон:
+`harness/core/docs/ai/markdown-formatting.md` (или `docs/ai/markdown-formatting.md`
+у потребителя). Если бриф называет инструмент generic-именем, а канон даёт точную
+команду — работает канон.
+
 Если проверка пойдёт в evidence и нужен cap/artifact, не обрезай её outer pipe.
 Используй strict-argv runner:
 
