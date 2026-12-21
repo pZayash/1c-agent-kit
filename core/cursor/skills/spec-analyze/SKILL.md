@@ -44,6 +44,9 @@ if vague — prompt via `kit_spec list --json`.
 
    Read `proposal.md`, `design.md`, `tasks.md`, все `specs/<cap>/spec.md`
    дельты, `operator-checklist.md` и `implementation-notes.md` при наличии.
+   Если существует `<change>/evidence.md` — прочитать и зафиксировать как
+   вход (формат — секция «Evidence annex» ниже); отсутствие annex — норма,
+   вход optional, не ошибка.
    Для каждой capability с MODIFIED/REMOVED requirements — baseline
    `specs/<cap>/spec.md` библиотеки (новая capability → `Not applicable`,
    недоступный — `Not verified`).
@@ -82,6 +85,7 @@ if vague — prompt via `kit_spec list --json`.
    | governance conflict | расхождение с in-force ADR, канонами потребителя, spec-rules |
    | feasibility/pilot design flaw | дизайн/протокол невыполним в заявленных условиях |
    | missing operator decision point | развилка, которую должен решать оператор, не зафиксирована |
+   | source-evidence-mismatch | расхождение spec requirement с источником требований/evidence annex (подтипы ниже) |
 
    Границы: **ambiguity vs underspecification** — ambiguity: написано, но
    двусмысленно; underspecification: не написано вообще. **coverage gap vs
@@ -96,6 +100,26 @@ if vague — prompt via `kit_spec list --json`.
    | SUGGESTION | улучшение ясности/полноты |
 
    Без уверенности → SUGGESTION, не CRITICAL.
+
+   **source-evidence-mismatch подтипы** (только когда есть evidence annex
+   или явный источник требований; иначе не применять):
+
+   | Подтип | Что ловит |
+   | --- | --- |
+   | missing-source-trace | requirement без ссылки на source rule/evidence; также advisory INFO/WARNING, когда change ссылается на внешний источник (docx/чат/письмо), а annex отсутствует |
+   | blank-cell-misinterpretation | пустое/неуказанное в источнике стало обязательным без evidence |
+   | scope-confusion | правило перенесено между scope источника (autofill → blocking-control и т.п.) без documented override |
+   | key-drift-without-evidence | ключ контроля/правила отличается от ключа источника без evidence |
+   | universal-quantifier-without-evidence | «для всех/всегда» без полного покрытия источника или отдельного решения |
+   | high-historical-block-rate | empirical backtest: blocking-правило ретроспективно блокирует значительную долю historical normal-документов — advisory, нужен business sign-off |
+   | outcome-variance-within-key | под одним ключом контроля и passing, и blocked normal-документы — вероятно недостаёт измерения (тип операции и т.п.) |
+   | documented-source-divergence | INFO, не ошибка: расхождение с источником подкреплено evidence reference |
+
+   **Verdict discipline**: каждый finding этой категории — verdict
+   `confirmed` / `mismatch` / `unknown`. Входов недостаточно → `unknown`,
+   выдумывать подтверждение запрещено. Расхождение с источником при наличии
+   evidence reference — INFO `documented-source-divergence`; без evidence —
+   finding. Severity по общей шкале, findings advisory.
 
 5. **Coverage summary**
 
@@ -139,6 +163,48 @@ if vague — prompt via `kit_spec list --json`.
 - где не хватило IDs/traceability
 - лишние/слишком дорогие проверки
 ```
+
+## Evidence annex (формат)
+
+Optional файл `specs/changes/<name>/evidence.md` — traceability требований
+к источнику. Секции markdown с JSON-блоками; каждая секция optional:
+
+````markdown
+# Evidence annex: <change>
+
+## Source rules
+```json
+[{"id": "SRC-X", "scope": "autofill|blocking-control|warning|report",
+  "key": {"<dimension>": "<value>"}, "outcome": {"<field>": "<value>"},
+  "quote": "дословная цитата источника",
+  "anchor": "docx таблица N строка M / чат / файл:строка"}]
+```
+
+## Derived mapping
+```json
+[{"spec_req": "<REQ-ID>", "source_refs": ["SRC-X"],
+  "evidence_refs": ["DECISION-X"], "key_evidence_refs": ["DECISION-Y"]}]
+```
+
+## Evidence
+```json
+[{"id": "DECISION-X", "type": "business-decision|empirical-prod|research",
+  "date": "YYYY-MM-DD", "quote": "..."}]
+```
+
+## Semantic blanks
+```json
+[{"field": "<поле>", "source_state": "empty",
+  "interpretation": "dont-care|forbidden|required",
+  "evidence_refs": ["DECISION-X"]}]
+```
+````
+
+Ключевые правила интерпретации: пустая/неуказанная ячейка источника —
+`unspecified`, а не `required`; перевод `unspecified → dont-care|forbidden`
+— только через явное решение (evidence ref). Scope источника (autofill,
+warning, blocking-control, report) — разные обязательства; перенос правила
+между scope без documented override — finding.
 
 ## Guardrails
 
