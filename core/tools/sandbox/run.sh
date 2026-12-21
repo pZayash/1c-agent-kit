@@ -5,7 +5,14 @@
 # Без Docker — fallback: прямой запуск на текущей машине.
 # Per-workspace: у каждого репозитория свой контейнер agent-sandbox-<id>.
 if ! command -v docker >/dev/null 2>&1; then
-    # ponytail: в минимальных Linux-средах часто только python3, без symlink python
+    # На хосте SRVKPSR42 `python` на PATH — embeddable-сборка C:\bb-tools\python\3.12.10
+    # (без pip и site-packages, stdout по умолчанию cp1251): кириллица в выводе
+    # превращается в «??», а импорт пакетов проекта падает ModuleNotFoundError.
+    # Пакеты живут у пер-юзерного Python312 (`py -3`); кодировку потоков форсируем
+    # здесь, чтобы не ловить UnicodeEncodeError в каждом скрипте по отдельности.
+    # См. D:\cursor_ssh\memory\2026-12-17-python-bb-tools-trap.md
+    export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
+    # ponytail: в agent-slot часто только python3, без symlink python
     if [ "${1:-}" = "python" ] && ! command -v python >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
         shift
         set -- python3 "$@"
