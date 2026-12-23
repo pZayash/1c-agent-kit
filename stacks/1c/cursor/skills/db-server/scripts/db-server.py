@@ -143,8 +143,14 @@ class Node:
         self.http_port = int(cfg(env, 'IBSRV_HTTP_PORT', '8315'))
         self.http_base = cfg(env, 'IBSRV_HTTP_BASE', '/')
         self.regport = int(cfg(env, 'IBSRV_DIRECT_REGPORT', '1542'))
-        self.debug = cfg(env, 'IBSRV_DEBUG', 'http')
+        # Отладка. Тип обязан совпадать с тем, что ждёт клиент Конфигуратора:
+        # по умолчанию он отлаживает по TCP, поэтому дефолт кита — tcp.
+        # HTTP-сервер отладки нужен только ради отладки веб-клиента в браузере.
+        self.debug = (cfg(env, 'IBSRV_DEBUG', 'tcp') or 'none').strip().lower()
         self.debug_port = int(cfg(env, 'IBSRV_DEBUG_PORT', '1551'))
+        # Только для --debug=http: адрес слушателя и пароль (см. ibsrv --help).
+        self.debug_address = cfg(env, 'IBSRV_DEBUG_ADDRESS').strip()
+        self.debug_password = cfg(env, 'IBSRV_DEBUG_PASSWORD')
         # Доп. аргументы ibsrv (напр. --enable-extended-designer-features).
         self.extra_args = cfg(env, 'IBSRV_EXTRA_ARGS')
         self.services = [s.strip() for s in cfg(env, 'IBSRV_SERVICES',
@@ -245,6 +251,82 @@ class Node:
         with socket.socket() as s:
             s.settimeout(2)
             return s.connect_ex(('127.0.0.1', port)) == 0
+
+    def port_bind(self, port: int) -> str:
+        """Адрес слушателя TCP-порта ('' — никто не слушает).
+
+        Зачем: `--debug-address` по умолчанию localhost, и узел «с отладкой» молча
+        недоступен снаружи. В выводе 127.0.0.1 и 0.0.0.0 обязаны различаться.
+        """
+        if os.name != 'nt':
+            out = subprocess.run(['ss', '-ltnH'], capture_output=True, text=True,
+                                 errors='replace').stdout or ''
+            for line in out.splitlines():
+                parts = line.split()
+                if len(parts) >= 4 and re.search(rf':{port}$', parts[3]):
+                    return parts[3].rsplit(':', 1)[0].strip('[]')
+            return ''
+        out = subprocess.run(['netstat', '-ano', '-p', 'tcp'],
+                             capture_output=True, text=True, errors='replace').stdout or ''
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) < 5 or 'LISTENING' not in parts[-2]:
+                continue
+            if not re.search(rf':{port}$', parts[1]):
+                continue
+            return parts[1].rsplit(':', 1)[0].strip('[]')
+        return ''
+
+    @staticmethod
+    def _is_any(bind: str) -> bool:
+        return bind in ('0.0.0.0', '::', '*')
+
+    def proc_debug_args(self, pid: int) -> tuple:
+        """(режим, порт, есть_ли_пароль) отладки живого процесса — из его командной строки."""
+        cmd = self.proc_cmdline(pid) or ''
+        mode = re.search(r'--debug=(\w+)', cmd)
+        port = re.search(r'--debug-port=(\d+)', cmd)
+        return (mode.group(1).lower() if mode else '',
+                int(port.group(1)) if port else 0,
+                bool(re.search(r'--debug-password=\S', cmd)))
+
+    def debug_lines(self, actual: tuple = ()) -> list:
+        """Строки статуса отладки: фактический bind и что с этим делать.
+
+        `actual` — (режим, порт) живого процесса. Без него вывод строится по `.env`:
+        узел, поднятый до правки `.env`, живёт со старым `--debug`, и молчать об этом нельзя.
+        """
+        mode, port = (actual[0], actual[1]) if actual and actual[0] else (self.debug, self.debug_port)
+        has_pwd = actual[2] if actual and actual[0] else bool(self.debug_password)
+        out = []
+        if actual and actual[0] and actual[0] != self.debug:
+            out.append(f'  ВНИМАНИЕ: узел запущен с --debug={actual[0]}, в .env IBSRV_DEBUG="{self.debug}" '
+                       f'— новый режим применится после -Action stop|start')
+        port = port or self.debug_port
+        if not mode or mode == 'none':
+            out.append('  отладка: выключена (IBSRV_DEBUG=none) — F5 из Конфигуратора не работает')
+            return out
+        if mode == 'tcp':
+            # В tcp-режиме узел отладочный порт НЕ держит (проверено на 8.5.1.1302):
+            # сервер отладки — это Конфигуратор на рабочей машине, узел идёт к нему.
+            out.append('  отладка: tcp — порт держит Конфигуратор на рабочей машине '
+                       '(по умолчанию 1550), узел ничего не слушает и наружу не открыт')
+            return out
+        bind = self.port_bind(port)
+        if not bind:
+            state = f'порт {port} не слушает'
+        elif self._is_any(bind):
+            state = f'порт {port} слушает {bind} — доступен из сети'
+        else:
+            state = f'порт {port} слушает {bind} — только с этого хоста'
+        out.append(f'  отладка: {mode} — {state}')
+        if bind and not self._is_any(bind):
+            out.append('    с рабочей станции не подключиться: IBSRV_DEBUG_ADDRESS="any" '
+                       '(и IBSRV_DEBUG_PASSWORD: HTTP-отладка без пароля = исполнение кода)')
+        if self._is_any(bind) and not has_pwd:
+            out.append('    ВНИМАНИЕ: HTTP-отладка открыта всей сети без пароля — '
+                       'задайте IBSRV_DEBUG_PASSWORD')
+        return out
 
     # --- опознание процесса, держащего порт/pid ---------------------------
     def proc_image(self, pid: int) -> str:
@@ -461,8 +543,8 @@ class Node:
         print(f'  мой pid: {pid} (жив: {"да" if self._alive(pid) else "нет"})', file=sys.stderr)
         print(f'  http {self.http_port}: {"слушает, pid " + str(owner) if owner else "закрыт"}'
               f', ответ узла: {code if code is not None else "нет"}', file=sys.stderr)
-        print(f'  отладка {self.debug_port}: {"слушает" if self.port_open(self.debug_port) else "закрыт"}',
-              file=sys.stderr)
+        for line in self.debug_lines():
+            print(line, file=sys.stderr)
         print(f'  /S {self.regport}: {"слушает" if self.port_open(self.regport) else "закрыт"}',
               file=sys.stderr)
         print(f'  лог: {self.log_file} ({self.log_file.stat().st_size if self.log_file.exists() else 0} байт)',
@@ -656,8 +738,16 @@ class Node:
             self.action_yaml()
             Path(self.data).mkdir(parents=True, exist_ok=True)
             args = [self.exe, f'--config={self.config}', f'--data={self.data}']
-            if self.debug:
-                args += [f'--debug={self.debug}', f'--debug-port={self.debug_port}']
+            if self.debug and self.debug != 'none':
+                args.append(f'--debug={self.debug}')
+                if self.debug == 'http':
+                    # --debug-address/--debug-password имеют смысл только для HTTP-
+                    # сервера отладки; остальные режимы их игнорируют.
+                    if self.debug_address:
+                        args.append(f'--debug-address={self.debug_address}')
+                    if self.debug_password:
+                        args.append(f'--debug-password={self.debug_password}')
+                    args.append(f'--debug-port={self.debug_port}')
             if self.regport:
                 args += [f'--direct-regport={self.regport}']
             if self.extra_args:
@@ -704,7 +794,8 @@ class Node:
             print(f'  веб-клиент/HTTP-сервисы: http://{self.http_address}:{self.http_port}/'
                   f'  (GET {self.http_base} → {code})')
             print(f'  прямое соединение (/S): {self.http_address}:{self.regport}\\{self.name}')
-            print(f'  отладка ({self.debug}): порт {self.debug_port}')
+            for line in self.debug_lines():
+                print(line)
             print(f'  лог: {self.log_file}')
             return 0
         finally:
@@ -856,18 +947,22 @@ class Node:
         pid = self.pid()
         print(f'узел: {"запущен pid=" + str(pid) if pid else "нет pid-файла"}')
         listening = 0
-        for label, port in (('http', self.http_port), ('отладка', self.debug_port),
-                            ('прямое соединение', self.regport)):
+        for label, port in (('http', self.http_port), ('прямое соединение', self.regport)):
             open_ = self.port_open(port)
             listening += 1 if open_ else 0
             print(f'  {label}: {port} — {"слушает" if open_ else "закрыт"}')
         owner = self.port_owner(self.http_port)
         print(f'  владелец порта {self.http_port}: {owner if owner else "нет"}')
+        kind = ''
         if owner:
             kind = self.node_owner_kind(owner)
             label = {'ours': 'наш ibsrv', 'foreign': 'ЧУЖОЙ процесс (stop его не тронет)',
                      'unknown': 'образ прочитать не удалось'}[kind]
             print(f'  чей это процесс: {label}')
+        # Отладка — по фактической командной строке живого узла, а не по .env:
+        # узел, поднятый до правки .env, живёт со старым --debug.
+        for line in self.debug_lines(self.proc_debug_args(owner) if kind == 'ours' else ()):
+            print(line)
         code = self.http_probe() if owner else None
         print(f'  ответ узла: {code if code is not None else "нет"}')
         if pid and owner and owner != pid:

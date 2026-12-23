@@ -11,6 +11,10 @@
  *   (before_agent_start).
  * - tool_call (bash): оценка команды по guards.json in-process (regex,
  *   без subprocess). block → { block: true }; warn → notify, пропускаем.
+ * - tool_call: секреты вебхука Bitrix (`rest/<id>/<token>`) в команде → block
+ *   (токен не должен попадать в командную строку/логи); запись в `.tmp/scheta`
+ *   чужого worktree (`worktrees/thr_<id>/...`) → block (чтение можно).
+ * - tool_result: маска секретов `rest/<id>/<token>` в выводе инструментов.
  * - /kit — ручной прогон session-start проверок.
  *
  * Адаптер НИКОГДА не роняет сессию: любые ошибки → тихий no-op.
@@ -36,6 +40,127 @@ interface CompiledGuard {
 }
 
 const CORE_TIMEOUT_MS = 15_000;
+
+/**
+ * Секреты, недопустимые в логе команд/вывода: вебхук Bitrix REST
+ * (`https://<портал>/rest/<user_id>/<token>/...`).
+ */
+const SECRET_RES: RegExp[] = [/rest\/\d+\/[A-Za-z0-9]{8,}/g];
+
+/** Маска секретов: `rest/<id>/<token>` → `rest/<id>/<redacted>`. */
+function maskSecrets(text: string): string {
+	let out = text;
+	for (const re of SECRET_RES) {
+		re.lastIndex = 0;
+		out = out.replace(re, "rest/<id>/<redacted>");
+	}
+	return out;
+}
+
+function hasSecret(text: string): boolean {
+	return SECRET_RES.some((re) => {
+		re.lastIndex = 0;
+		const hit = re.test(text);
+		re.lastIndex = 0;
+		return hit;
+	});
+}
+
+/**
+ * `.tmp/scheta` в чужом worktree (`worktrees/thr_<id>/.../.tmp/scheta`): живая
+ * рабочая папка Анны (thr_36sjj8gny2). Читать можно, писать из другого треда —
+ * нельзя: агент 17.12 писал туда из thr_2mwsp8nrej (повтор 16.12).
+ */
+const FOREIGN_SCHETA_RE =
+	/worktrees[\/\\](thr_[a-z0-9]+)(?:-\d+)?[^"'\s;|&]*?[\/\\]\.tmp[\/\\]scheta\b/gi;
+
+const WRITE_REDIRECT_RE = /(?:^|[^<>=&\-])>>?\s*(\S+)/g;
+const WRITE_CMDS = new Set([
+	"rm",
+	"rmdir",
+	"mv",
+	"mkdir",
+	"touch",
+	"tee",
+	"truncate",
+	"install",
+	"ln",
+	"chmod",
+	"chown",
+	"dd",
+	"del",
+	"erase",
+	"rd",
+	"md",
+	"set-content",
+	"add-content",
+	"out-file",
+	"copy-item",
+	"move-item",
+	"new-item",
+	"remove-item",
+]);
+const COPY_CMDS = new Set(["cp", "copy", "xcopy", "robocopy"]);
+const PY_WRITE_RE =
+	/(write_text|write_bytes|\.save\s*\(|to_excel|to_csv|shutil\.(copy|move|rmtree)|os\.(remove|unlink|rename|replace|mkdir|makedirs)\s*\(|open\s*\([^)]*['"][wax+])/;
+
+/** id треда текущего воркспейса: из cwd (`worktrees/thr_xxx-1/`) или BB_THREAD_ID. */
+function currentThreadId(cwd: string | undefined): string | null {
+	const m = /worktrees[\/\\](thr_[a-z0-9]+)/i.exec(cwd || "");
+	if (m) return m[1].toLowerCase();
+	const env = (process.env.BB_THREAD_ID || "").trim().toLowerCase();
+	return env || null;
+}
+
+/** Чужой ли это worktree (id в пути не совпадает с текущим)? */
+function findForeignScheta(text: string, currentId: string | null): string | null {
+	if (!text) return null;
+	FOREIGN_SCHETA_RE.lastIndex = 0;
+	let m: RegExpExecArray | null;
+	while ((m = FOREIGN_SCHETA_RE.exec(text)) !== null) {
+		const id = m[1].toLowerCase();
+		if (!currentId || id !== currentId) return id;
+	}
+	return null;
+}
+
+/** Есть ли в строке запись в чужой `.tmp/scheta` (чтение разрешено)? */
+function writesForeignScheta(text: string, currentId: string | null): boolean {
+	if (!findForeignScheta(text, currentId)) return false;
+	// python/heredoc одним куском: путь и запись могут быть в разных строках
+	if (PY_WRITE_RE.test(text)) return true;
+	const segments = text.split(/&&|\|\||[;|\n]/);
+	for (const seg of segments) {
+		if (!findForeignScheta(seg, currentId)) continue;
+		// redirect внутри чужой папки: cmd > worktrees/thr_x/.tmp/scheta/file
+		WRITE_REDIRECT_RE.lastIndex = 0;
+		let r: RegExpExecArray | null;
+		while ((r = WRITE_REDIRECT_RE.exec(seg)) !== null) {
+			if (findForeignScheta(r[1], currentId)) return true;
+		}
+		const tokens = seg.trim().split(/\s+/);
+		let i = 0;
+		while (i < tokens.length && /^(?:[A-Z_][A-Z0-9_]*=\S*|sudo|timeout|\d+[a-z]?)$/i.test(tokens[i])) i++;
+		const cmdName = (tokens[i] || "").toLowerCase().replace(/^.*[\\/]/, "");
+		if (COPY_CMDS.has(cmdName)) {
+			const args = tokens.slice(i + 1).filter((t) => !t.startsWith("-"));
+			const dest = args[args.length - 1] || "";
+			if (findForeignScheta(dest, currentId)) return true;
+			continue;
+		}
+		if (WRITE_CMDS.has(cmdName)) return true;
+		if (cmdName === "sed" && tokens.some((t) => /^-[a-z]*i/.test(t))) return true;
+		if (cmdName === "dd" && tokens.some((t) => /^of=/.test(t))) return true;
+	}
+	return false;
+}
+
+/** Достать текстовый путь/команду из input инструмента (write/edit/bash/...). */
+function toolPath(input: unknown): string {
+	const o = (input || {}) as Record<string, unknown>;
+	const p = o.path ?? o.file_path ?? o.filePath;
+	return typeof p === "string" ? p : "";
+}
 
 export default function (pi: ExtensionAPI) {
 	let corePath: string | null = null;
@@ -145,7 +270,7 @@ export default function (pi: ExtensionAPI) {
 				"--kind",
 				kind,
 				"--command",
-				cmd.slice(0, 300),
+				maskSecrets(cmd).slice(0, 300),
 			],
 			{ timeout: 5000 },
 			() => {
@@ -156,15 +281,59 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("tool_call", async (event, ctx) => {
 		try {
-			if (event.toolName !== "bash" || guards.length === 0) return undefined;
-			const cmd = (event.input as { command?: string })?.command;
-			if (!cmd) return undefined;
 			const cwd = ctx.cwd;
 			const hasUI = ctx.hasUI;
 			const ui = ctx.ui;
+			const tool = event.toolName;
+			const input = event.input as {
+				command?: string;
+				path?: string;
+			};
+			const currentId = currentThreadId(cwd);
+			const isShell = tool === "bash" || tool === "powershell";
+			const cmd = isShell ? input?.command : undefined;
+
+			// Секрет вебхука в командной строке/heredoc — блок
+			if (cmd && hasSecret(cmd)) {
+				recordFriction(cwd, "secret-in-command", "block", cmd);
+				return {
+					block: true,
+					reason:
+						"BLOCK [secret-in-command]: в команде секрет (вебхук Bitrix rest/<id>/<token>). " +
+						"Токен нельзя передавать в командную строку/heredoc. Отправка в Bitrix — только " +
+						"bb bitrix send / send-file; личный вебхук владельца не использовать.",
+				};
+			}
+
+			// Запись в .tmp/scheta чужого worktree — блок (чтение можно)
+			if (isShell && cmd && writesForeignScheta(cmd, currentId)) {
+				recordFriction(cwd, "foreign-scheta-write", "block", cmd);
+				return {
+					block: true,
+					reason:
+						"BLOCK [foreign-scheta-write]: запись в .tmp/scheta чужого worktree " +
+						"(worktrees/thr_<id>/…). Это живая папка Анны: читать можно, писать и чистить " +
+						"нельзя. Свои файлы — в .tmp/scheta своего worktree.",
+				};
+			}
+			const p = toolPath(event.input);
+			if ((tool === "write" || tool === "edit") && findForeignScheta(p, currentId)) {
+				recordFriction(cwd, "foreign-scheta-write", "block", `${tool} ${p}`);
+				return {
+					block: true,
+					reason:
+						"BLOCK [foreign-scheta-write]: запись в .tmp/scheta чужого worktree " +
+						"(worktrees/thr_<id>/…). Это живая папка Анны: читать можно, писать и чистить " +
+						"нельзя. Свои файлы — в .tmp/scheta своего worktree.",
+				};
+			}
+
+			if (tool !== "bash" || guards.length === 0) return undefined;
+			if (!cmd) return undefined;
 			for (const { re, rule } of guards) {
 				if (!re.test(cmd)) continue;
-				recordFriction(cwd, rule.id, rule.action, cmd);
+				const masked = maskSecrets(cmd);
+				recordFriction(cwd, rule.id, rule.action, masked);
 				if (rule.action === "block") {
 					return { block: true, reason: `BLOCK [${rule.id}]: ${rule.message}` };
 				}
@@ -180,6 +349,30 @@ export default function (pi: ExtensionAPI) {
 			/* no-op */
 		}
 		return undefined;
+	});
+
+	pi.on("tool_result", async (event) => {
+		try {
+			const content = (event as { content?: unknown }).content;
+			if (!Array.isArray(content)) return undefined;
+			let changed = false;
+			const out = content.map((part: unknown) => {
+				if (part && typeof part === "object") {
+					const o = part as Record<string, unknown>;
+					if (typeof o.text === "string") {
+						const masked = maskSecrets(o.text);
+						if (masked !== o.text) {
+							changed = true;
+							return { ...o, text: masked };
+						}
+					}
+				}
+				return part;
+			});
+			return changed ? { content: out } : undefined;
+		} catch {
+			return undefined;
+		}
 	});
 
 	pi.registerCommand("kit", {
