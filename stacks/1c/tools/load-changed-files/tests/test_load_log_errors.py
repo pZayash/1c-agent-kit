@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Регрессия ложного «УСПЕХ» загрузки (инцидент 09.12.2026).
+"""Регрессия ложного «УСПЕХ»/ложного WARN загрузки (инциденты 09.12 и 23.12.2026).
 
-ibcmd может вернуть rc=0 при проваленном импорте, а ошибки оставить только в
-логе. Тест вырезает реальную функцию ibcmd_check_log_errors из движка и
-проверяет: rc=0 + [ERROR]/«завершен с ошибкой» в логе → ненулевой код, а не
-зелёный успех.
+Два класса ошибок:
+1. ibcmd вернул rc=0 при проваленном импорте, а ошибки — только в логе
+   (`[ERROR] …`, «… завершено с ошибкой») → нужен ненулевой код, не зелёный успех.
+2. Ложный WARN «нет подтверждения успеха» на реальном логе ibcmd: в POSIX locale
+   (`LANG`/`LC_ALL` пустые — как в агентской оболочке) MSYS2 grep 3.0 молча не
+   матчит кириллицу в `[...]` и не фолдит её по `-i`; плюс CP866-лог,
+   прочитанный как CP1251, превращается в мохнатку.
+
+Тест режет НАСТОЯЩИЕ функции движка (`read_1c_log_text`, `ibcmd_check_log_errors`,
+`dump_load_log`, `log_has_http_clients`) и гоняет их в POSIX locale (`LC_ALL=C`),
+иначе баг класса 2 не воспроизводится и тест — фальшивая зелень.
 
 Запуск:
     python harness/stacks/1c/tools/load-changed-files/tests/test_load_log_errors.py
@@ -21,6 +28,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parent / "load-changed-files.sh"
+
+IB_IMPORT_OK = (
+    "[INFO] Обновление конфигурации базы данных...\n"
+    "[INFO] Проверка корректности метаданных...\n"
+    "[INFO] Принятие изменений...\n"
+    "[INFO] Создано поколение конфигурации: b10ff786c75cc43a8617d443ed19e2b400000000\n"
+    "[INFO] Обновление конфигурации базы данных успешно завершено\n"
+)
+IB_ERROR_RU = "[INFO] Обновление конфигурации базы данных завершено с ошибкой\n"
+# log() печатает уровень по-русски: «ПРЕДУПРЕЖДЕНИЕ».
+WARN_MARK = "ПРЕДУПРЕЖДЕНИЕ"
 
 
 def find_bash() -> str | None:
@@ -78,25 +96,67 @@ def extract_function(source: str, name: str) -> str:
     return "\n".join(out)
 
 
+def encode(text: str, encoding: str) -> bytes:
+    if encoding == "utf-8":
+        return text.encode("utf-8")
+    if encoding == "cp866":
+        return text.encode("cp866")
+    if encoding == "cp1251":
+        return text.encode("cp1251")
+    if encoding == "utf-16le":
+        return b"\xff\xfe" + text.encode("utf-16-le")
+    raise AssertionError(f"неизвестная кодировка {encoding}")
+
+
 def main() -> int:
     bash = find_bash()
     if not bash:
         print("SKIP: bash не найден (нужен Git Bash на Windows или bash на *nix)")
         return 0
     source = ENGINE.read_text(encoding="utf-8")
-    func = extract_function(source, "ibcmd_check_log_errors")
+    funcs = "\n".join(
+        extract_function(source, name)
+        for name in (
+            "log",
+            "read_1c_log_text",
+            "dump_load_log",
+            "ibcmd_check_log_errors",
+            "log_has_http_clients",
+        )
+    )
     failures = 0
+    # POSIX locale — как в агентской оболочке (там баг и проявляется).
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    env["LANG"] = "C"
+    env.pop("LC_CTYPE", None)
+
     with tempfile.TemporaryDirectory(prefix="load-log-test-") as tmp:
         tmp_dir = Path(tmp)
         runner = tmp_dir / "runner.sh"
         runner.write_text(
             "#!/usr/bin/env bash\n"
-            "log() { printf '%s:%s\\n' \"$1\" \"$2\"; }\n"
-            "read_1c_log_text() { cat \"$1\"; }\n"
-            f"{func}\n"
-            "ibcmd_check_log_errors \"${1:-0}\" \"test-label\" \"$2\" \"${3:-true}\"\n",
+            f"{funcs}\n"
+            'mode="$1"; shift\n'
+            'if [[ "$mode" == "conflict" ]]; then\n'
+            '    log_has_http_clients "$1"; rc=$?\n'
+            '    printf "kind=%s rc=%s\\n" "$LOG_CONFLICT_KIND" "$rc"\n'
+            "    exit 0\n"
+            "fi\n"
+            'ibcmd_check_log_errors "$1" "test-label" "$2" "${3:-true}"\n',
             encoding="utf-8",
         )
+
+        def run(args: list[str]) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [bash, runner.as_posix(), *args],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+                env=env,
+            )
 
         def case(
             name: str,
@@ -106,18 +166,12 @@ def main() -> int:
             expected_rc: int,
             expected_out: str | None = None,
             forbidden_out: str | None = None,
+            encoding: str = "utf-8",
         ) -> None:
             nonlocal failures
             log_file = tmp_dir / f"{name}.log"
-            log_file.write_text(log_text, encoding="utf-8")
-            proc = subprocess.run(
-                [bash, runner.as_posix(), str(rc), log_file.as_posix(), warn],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=30,
-            )
+            log_file.write_bytes(encode(log_text, encoding))
+            proc = run(["check", str(rc), log_file.as_posix(), warn])
             out = proc.stdout + proc.stderr
             ok = proc.returncode == expected_rc
             if expected_out is not None and expected_out not in out:
@@ -133,6 +187,25 @@ def main() -> int:
                     f"out={out!r}"
                 )
 
+        def conflict_case(
+            name: str,
+            log_text: str,
+            expected_kind: str,
+            encoding: str = "utf-8",
+        ) -> None:
+            nonlocal failures
+            log_file = tmp_dir / f"{name}.log"
+            log_file.write_bytes(encode(log_text, encoding))
+            proc = run(["conflict", log_file.as_posix()])
+            out = proc.stdout + proc.stderr
+            ok = f"kind={expected_kind} " in out
+            if ok:
+                print(f"ok   {name}")
+            else:
+                failures += 1
+                print(f"FAIL {name}: ожидали kind={expected_kind}, out={out!r}")
+
+        # ── ошибки в логе при rc=0 ──────────────────────────────────────────
         case(
             "rc0_error_in_log_fails",
             0,
@@ -150,27 +223,90 @@ def main() -> int:
             "НЕУСПЕШЕН",
         )
         case(
+            "rc0_error_cyrillic_utf8_fails",
+            0,
+            IB_ERROR_RU,
+            "true",
+            1,
+            "НЕУСПЕШЕН",
+        )
+        case(
+            "rc0_error_cyrillic_cp866_fails",
+            0,
+            IB_ERROR_RU,
+            "true",
+            1,
+            "НЕУСПЕШЕН",
+            encoding="cp866",
+        )
+        case(
+            "rc0_error_cyrillic_cp1251_fails",
+            0,
+            IB_ERROR_RU,
+            "true",
+            1,
+            "НЕУСПЕШЕН",
+            encoding="cp1251",
+        )
+        case(
             "nonzero_rc_preserved",
             2,
             "Операция успешно завершена\n",
             "true",
             2,
         )
+        # ── успех: без ложного WARN в любой кодировке ───────────────────────
         case(
-            "success_no_warning",
+            "success_ibcmd_utf8_no_warning",
+            0,
+            IB_IMPORT_OK,
+            "true",
+            0,
+            forbidden_out=WARN_MARK,
+        )
+        case(
+            "success_legacy_phrase_no_warning",
             0,
             "Операция успешно завершена\n",
             "true",
             0,
-            forbidden_out="WARN",
+            forbidden_out=WARN_MARK,
         )
+        case(
+            "success_ibcmd_cp866_no_warning",
+            0,
+            IB_IMPORT_OK,
+            "true",
+            0,
+            forbidden_out=WARN_MARK,
+            encoding="cp866",
+        )
+        case(
+            "success_ibcmd_cp1251_no_warning",
+            0,
+            IB_IMPORT_OK,
+            "true",
+            0,
+            forbidden_out=WARN_MARK,
+            encoding="cp1251",
+        )
+        case(
+            "success_ibcmd_utf16le_no_warning",
+            0,
+            IB_IMPORT_OK,
+            "true",
+            0,
+            forbidden_out=WARN_MARK,
+            encoding="utf-16le",
+        )
+        # ── пустой лог: designer без проверки успеха ────────────────────────
         case(
             "empty_log_designer_no_warn",
             0,
             "",
             "false",
             0,
-            forbidden_out="WARN",
+            forbidden_out=WARN_MARK,
         )
         case(
             "empty_log_designer_no_warn_true",
@@ -178,16 +314,45 @@ def main() -> int:
             "",
             "true",
             0,
-            forbidden_out="WARN",
+            forbidden_out=WARN_MARK,
         )
+        # ── WARN: неизвестный формат — печатаем хвост лога ──────────────────
         case(
             "unrecognized_log_ibcmd_warns",
             0,
-            "some output without confirmation\n",
+            "some output without confirmation\nпоследняя-строка-маркер\n",
             "true",
             0,
-            "WARN",
+            WARN_MARK,
         )
+        case(
+            "warn_prints_log_tail",
+            0,
+            "первая-строка-шум\nпоследняя-строка-маркер\n",
+            "true",
+            0,
+            "последняя-строка-маркер",
+        )
+        # ── классификация конфликта сеансов (лог UpdateDB) ──────────────────
+        conflict_case("conflict_http_utf8", "Работающие по HTTP клиенты: 3\n", "http")
+        conflict_case(
+            "conflict_http_cp866",
+            "Сеанс: Работающие по HTTP клиенты: 3\n",
+            "http",
+            encoding="cp866",
+        )
+        conflict_case(
+            "conflict_lock_cyrillic_upper",
+            "Исключительная блокировка установлена\n",
+            "lock",
+        )
+        conflict_case(
+            "conflict_lock_cyrillic_tooltip",
+            "Активные сеансы: 2\n",
+            "lock",
+        )
+        conflict_case("conflict_none", "Обновление завершено\n", "")
+
     print(f"\n{failures} failures")
     return 1 if failures else 0
 

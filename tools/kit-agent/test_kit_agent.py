@@ -75,6 +75,42 @@ class SessionStartNoGitTest(unittest.TestCase):
         self.assertIn('namespace', out)
 
 
+class SessionStartHooksTest(unittest.TestCase):
+    """Без .pi/extensions/kit-hooks.ts (свежий worktree) — hint про setup."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='kit-agent-test-'))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        (self.tmp / '.kit.json').write_text('{}', encoding='utf-8')
+
+    def run_session_start(self):
+        old_git = ka.GIT
+        ka.GIT = None
+        try:
+            args = argparse.Namespace(root=str(self.tmp), harness_rel='harness')
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ka.cmd_session_start(args)
+            return rc, buf.getvalue()
+        finally:
+            ka.GIT = old_git
+
+    def test_missing_hooks_hints_setup(self):
+        rc, out = self.run_session_start()
+        self.assertEqual(rc, 0)
+        self.assertIn('kit-hooks', out)
+        self.assertIn('submodule update --init harness', out)
+        self.assertIn('bootstrap-kit.sh', out)
+
+    def test_present_hooks_no_hint(self):
+        ext = self.tmp / '.pi' / 'extensions'
+        ext.mkdir(parents=True)
+        (ext / 'kit-hooks.ts').write_text('// stub\n', encoding='utf-8')
+        rc, out = self.run_session_start()
+        self.assertEqual(rc, 0)
+        self.assertNotIn('kit-hooks', out)
+
+
 class SessionStartDivergedTest(unittest.TestCase):
     HEAD = 'a' * 40
     UPSTREAM = 'b' * 40

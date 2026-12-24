@@ -39,6 +39,10 @@ bash tools/mcp-call/mcp-call.sh query_post '{"query": "ВЫБРАТЬ 1"}'
 # Другой сервер из конфига
 bash tools/mcp-call/mcp-call.sh --server prod_dt version_get
 
+# Привилегированный канал — отдельный ключ конфига (иной путь публикации, напр. /hs/mcp-privileged)
+bash tools/mcp-call/mcp-call.sh --server dev_dt_privileged --list
+bash tools/mcp-call/mcp-call.sh --server dev_dt_privileged execute_module_privileged @path/to/args.json
+
 # Прямой URL (минует конфиг MCP; заголовки JWT не подставляются)
 bash tools/mcp-call/mcp-call.sh --url http://<host>/<публикация>/hs/mcp version_get
 
@@ -96,6 +100,11 @@ owner-only ACL каталоге. Коды выхода: `0` успех, `1` ош
 - `--config <path>` — явный путь к JSON с `mcpServers`.
 - `--timeout <seconds>` — таймаут запроса (по умолчанию 60 с).
 - `--id <int>` — id JSON-RPC запроса (по умолчанию 1).
+
+Смену эндпоинта (host/порт/путь публикации) флагом не задать — флага `--port` нет: полный
+URL живёт в `mcpServers.<key>.url`. Разово — `--url <full_url>` (заголовки из конфига не
+читаются: `--bearer`/`--header`), либо свой JSON-файл и `--config <path>`. Карту портов
+публикаций ведёт потребитель.
 
 ## Коды возврата
 

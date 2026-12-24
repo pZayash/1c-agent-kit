@@ -936,12 +936,26 @@ read_1c_log_text() {
     fi
     if iconv -f UTF-8 -t UTF-8 "$log_file" >/dev/null 2>&1; then
         cat "$log_file"
-    elif iconv -f CP1251 -t UTF-8 "$log_file" >/dev/null 2>&1; then
-        iconv -f CP1251 -t UTF-8 "$log_file"
-    elif iconv -f CP866 -t UTF-8 "$log_file" >/dev/null 2>&1; then
-        iconv -f CP866 -t UTF-8 "$log_file"
-    else
+        return 0
+    fi
+    # Однобайтовые кодировки: CP1251 «декодирует» почти любые байты, поэтому
+    # пробовать их по очереди нельзя — CP866-лог станет мохнаткой и маркеры
+    # («успешно завершено») не найдутся. Декодируем обе и берём ту, где больше
+    # кириллических букв. Счёт — под UTF-8-локалью: в POSIX locale grep режет
+    # multibyte-диапазоны побайтно.
+    local cp1251_text cp866_text n1251 n866
+    cp1251_text=$(iconv -f CP1251 -t UTF-8 "$log_file" 2>/dev/null || true)
+    cp866_text=$(iconv -f CP866 -t UTF-8 "$log_file" 2>/dev/null || true)
+    if [[ -z "$cp1251_text" && -z "$cp866_text" ]]; then
         cat "$log_file"
+        return 0
+    fi
+    n1251=$(printf '%s' "$cp1251_text" | LC_ALL=C.UTF-8 grep -o '[А-Яа-яЁё]' 2>/dev/null | wc -l | tr -d ' ' || true)
+    n866=$(printf '%s' "$cp866_text" | LC_ALL=C.UTF-8 grep -o '[А-Яа-яЁё]' 2>/dev/null | wc -l | tr -d ' ' || true)
+    if [[ "${n866:-0}" -gt "${n1251:-0}" ]]; then
+        printf '%s\n' "$cp866_text"
+    else
+        printf '%s\n' "$cp1251_text"
     fi
 }
 
@@ -957,8 +971,10 @@ ibcmd_check_log_errors() {
     [[ $rc -ne 0 ]] && return $rc
     [[ -f "$log_file" && -s "$log_file" ]] || return 0
     text=$(read_1c_log_text "$log_file" 2>/dev/null || true)
+    # Шаблоны без кириллицы в `[...]`: в POSIX locale (LANG/LC_ALL пустые)
+    # MSYS2 grep 3.0 такие скобки молча не матчит и не фолдит кириллицу по -i.
     err_lines=$(printf '%s\n' "$text" \
-        | grep -iE '\[ERROR[[:space:]]*\]|\[FATAL[[:space:]]*\]|заверш[её]н[оаы]?[[:space:]]+с[[:space:]]+ошибкой|завершил[а-я]*[[:space:]]+с[[:space:]]+ошибкой|completed with errors?|finished with errors?' \
+        | grep -iE '\[ERROR[[:space:]]*\]|\[FATAL[[:space:]]*\]|заверш(е|ё)н(о|а|ы)?[[:space:]]+с[[:space:]]+ошибкой|завершил(а|о|и|ась|ись)?[[:space:]]+с[[:space:]]+ошибкой|completed with errors?|finished with errors?' \
         | head -10 || true)
     if [[ -n "$err_lines" ]]; then
         err_count=$(printf '%s\n' "$err_lines" | grep -c . || true)
@@ -971,8 +987,10 @@ ibcmd_check_log_errors() {
     # Нет ни ошибок, ни подтверждения успеха (лог пуст/оборван/незнакомый формат):
     # не валим вслепую (другие версии/локали платформы), но громко предупреждаем.
     if [[ "$warn_no_success" == "true" ]] && ! printf '%s\n' "$text" \
-        | grep -qE 'успешно заверш[её]н|не требуется|successfully completed|not required'; then
+        | grep -qE 'успешно заверш(е|ё)н|не требуется|successfully completed|not required'; then
         log "WARN" "$label: код возврата 0, но в логе нет подтверждения успеха — проверьте $log_file"
+        # Хвост лога тут же: без него агент шёл читать файл руками.
+        declare -F dump_load_log >/dev/null 2>&1 && dump_load_log "$log_file" 15 "WARN"
     fi
     return 0
 }
@@ -995,11 +1013,11 @@ log_has_http_clients() {
     for enc in UTF-8 UTF-16LE UTF-16BE CP1251 CP866; do
         text=$(iconv -f "$enc" -t UTF-8 "$log_file" 2>/dev/null | tr -d '\000') || continue
         [[ -n "$text" ]] || continue
-        if grep -qiE 'работающие по HTTP|по HTTP|HTTP[ -]?клиент|HTTP clients' <<< "$text"; then
+        if grep -qiE '(Р|р)аботающ(ие|их)[[:space:]]+по[[:space:]]+HTTP|по[[:space:]]+HTTP|HTTP[ -]?клиент|HTTP clients' <<< "$text"; then
             LOG_CONFLICT_KIND="http"
             return 0
         fi
-        if grep -qiE 'исключительн[а-я]* блокировк|активн[а-я]* сеанс|exclusive lock|active sessions' <<< "$text"; then
+        if grep -qiE '(И|и)сключительн(ая|ой|ую|ых|ые|ый)?[[:space:]]+блокировк|(А|а)ктивн(ая|ой|ую|ых|ые|ый)?[[:space:]]+сеанс|exclusive lock|active sessions' <<< "$text"; then
             LOG_CONFLICT_KIND="lock"
             return 0
         fi
@@ -1008,8 +1026,9 @@ log_has_http_clients() {
 }
 
 # Вывод содержимого лога 1С (`/Out`) после ошибки.
+# $2 — сколько последних строк печатать (пусто = весь лог), $3 — уровень log (по умолчанию ERROR).
 dump_load_log() {
-    local log_file="$1"
+    local log_file="$1" tail_lines="${2:-}" level="${3:-ERROR}"
 
     if [[ ! -f "$log_file" ]]; then
         log "WARN" "Файл лога 1С не найден: $log_file"
@@ -1029,11 +1048,16 @@ dump_load_log() {
         return 0
     fi
 
-    log "ERROR" "Содержимое лога 1С ($log_file):"
-    echo "$log_text" | while IFS= read -r log_line; do
+    if [[ -n "$tail_lines" ]]; then
+        log "$level" "Последние $tail_lines строк лога 1С ($log_file):"
+        log_text=$(printf '%s\n' "$log_text" | grep -v '^[[:space:]]*$' | tail -n "$tail_lines" || true)
+    else
+        log "$level" "Содержимое лога 1С ($log_file):"
+    fi
+    printf '%s\n' "$log_text" | while IFS= read -r log_line; do
         # Пропускаем пустые строки в выводе
         [[ -z "${log_line//[[:space:]]/}" ]] && continue
-        log "ERROR" "  $log_line"
+        log "$level" "  $log_line"
     done
 }
 
@@ -1287,22 +1311,34 @@ guard_ib_designer_session() {
         return 0
     fi
     declare -F list_ib_designer_sessions >/dev/null 2>&1 || return 0
-    local lines rc
+    local lines rc reason
     lines=$(list_ib_designer_sessions); rc=$?
     if [[ $rc -ne 0 ]]; then
+        # Проба структурно неприменима: узел ibsrv не используется (IBSRV_PID_FILE
+        # пуст) и маршрут не через --pid (например IIS/оффлайн-цикл). Тогда это не
+        # деградация и не сбой узла — проверять нечего, шуметь WARN не о чем.
+        if [[ -z "${IBSRV_PID_FILE:-}" && "${IBCMD_DB_ARGS:-}" != *"--pid="* ]]; then
+            LOAD_HISTORY_SESSIONS="not-applicable"
+            [[ "$VERBOSE" == "true" ]] && log "INFO" "Защита «висячий сеанс конфигуратора»: узел ibsrv не используется (IBSRV_PID_FILE не задан), проба сеансов не требуется"
+            return 0
+        fi
+        reason=""
+        declare -F ib_session_probe_diagnose >/dev/null 2>&1 && reason=$(ib_session_probe_diagnose 2>/dev/null || true)
+        reason="${reason:-причина не определена}"
         LOAD_HISTORY_SESSIONS="${LOAD_HISTORY_SESSIONS:-probe-unavailable}"
         # Маршрут через живой узел (--pid): без узла загрузка всё равно упадёт (ibcmd код 127,
         # «Процесс с указанным идентификатором не найден»). Поэтому провал пробы здесь —
         # жёсткий стоп с диагнозом, а не «продолжаем без проверки»: 05–06.10.2026 узел
         # умирал молча, прогон шёл дальше и падал через минуту.
+        LOAD_HISTORY_REASON="проба сеансов недоступна (код возврата $rc): $reason"
         if [[ "${IBCMD_DB_ARGS:-}" == *"--pid="* ]]; then
-            LOAD_HISTORY_REASON="узел ibsrv не отвечает (маршрут --pid), проба сеансов недоступна"
-            log "ERROR" "Защита: проба сеансов недоступна, а загрузка идёт через узел (--pid) — узел не отвечает."
-            log "ERROR" "Загрузку не начинаю: без узла ibcmd упадёт на «Процесс с указанным идентификатором не найден»."
+            log "ERROR" "Защита: проба сеансов недоступна (код возврата $rc) — $reason."
+            log "ERROR" "Загрузка идёт через узел (--pid): без узла ibcmd упадёт на «Процесс с указанным идентификатором не найден»."
+            log "ERROR" "Загрузку не начинаю."
             log "ERROR" "Поднимите узел: python .agents/skills/db-server/scripts/db-server.py -Action start"
             exit 24
         fi
-        log "WARN" "Защита «висячий сеанс конфигуратора»: пробу снять не удалось (узел/ibcmd/креды) — загрузка идёт БЕЗ проверки висячего сеанса"
+        log "WARN" "Защита «висячий сеанс конфигуратора»: проба не удалась (код возврата $rc; $reason) — загрузка идёт БЕЗ проверки висячего сеанса"
         return 0
     fi
     if [[ -z "$lines" ]]; then

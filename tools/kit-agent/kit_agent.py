@@ -124,6 +124,19 @@ def cmd_session_start(a):
                         f'harness (kit) впереди origin/master на {ahead} коммит(ов) — '
                         f'локальная линия? Канон: promote в kit (skill harness-promote).')
 
+    # Хуки kit (pi-адаптер) физически: .pi/extensions/kit-hooks.ts — alias
+    # на harness/pi/extensions. В свежем worktree ни harness/, ни .pi/ нет,
+    # пока не прогнан setup: без хуков молчат secret-in-command и
+    # foreign-scheta-write (ретро 23.12.2026).
+    hooks = root / '.pi' / 'extensions' / 'kit-hooks.ts'
+    if not hooks.exists() and (harness.is_dir() or (root / '.kit.json').is_file()):
+        state = 'битый symlink' if hooks.is_symlink() else 'файла нет'
+        hints.append(
+            f'хуки kit (kit-hooks) не подключены: .pi/extensions/kit-hooks.ts '
+            f'({state}) — secret-in-command и foreign-scheta-write не работают. '
+            f'Выполни: git submodule update --init {harness_rel} && '
+            f'bash {harness_rel}/scripts/bootstrap-kit.sh .')
+
     # stale kit links + namespace (engine plan --strict).
     # ВНЕ git-ветки: в sandbox/контейнере git нет, а именно там важно поймать
     # FOREIGN-NS и не отправить агента перезапускать bootstrap не в том месте.
