@@ -7,6 +7,7 @@ Allowlist: Bash(bash tools/mcp-call/mcp-call.sh:*)
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,7 +18,10 @@ def main(argv: list[str] | None = None) -> int:
     if not sh.is_file():
         print(f"Не найден: {sh}", file=sys.stderr)
         return 4
-    cmd = ["bash", str(sh), *(argv if argv is not None else sys.argv[1:])]
+    # Windows: subprocess(['bash']) находит WSL-заглушку C:\Windows\System32\bash.exe
+    # раньше PATH — берём bash из PATH (Git Bash) и путь в posix-форме.
+    bash = shutil.which("bash") or "bash"
+    cmd = [bash, sh.as_posix(), *(argv if argv is not None else sys.argv[1:])]
     return subprocess.call(cmd)
 
 
