@@ -118,7 +118,9 @@ vec: how to improve performance
 
 - Top level: either one expand query **or** multi-line query document
 - Inside document: only `lex`, `vec`, `hyde`, `intent` — no `expand:`
-- Lex operators only on `lex:` lines
+- Lex operators only on `lex:` lines. Negation (`-term`, `-"phrase"`) in `vec`/`hyde` —
+  including JSON `searches` entries with `"type": "vec"`/`"hyde"` — is rejected by the
+  server; put exclusions in a separate `lex` sub-query instead.
 - One `intent:` max
 - Empty lines ignored; trim whitespace
 
